@@ -8,8 +8,8 @@ use write_fonts::tables::base::{Axis as BaseAxis, Base, BaseCoord, MinMax};
 use write_fonts::tables::gdef::{CaretValue, Gdef};
 use write_fonts::tables::glyf::{Anchor, Bbox, Glyph};
 use write_fonts::tables::gpos::{
-    AnchorTable, CursivePosFormat1, ExtensionSubtable, Gpos, MarkBasePosFormat1, MarkLigPosFormat1,
-    MarkMarkPosFormat1, PairPos, PositionLookup, SinglePos, ValueRecord,
+    AnchorTable, CursivePos, ExtensionSubtable, Gpos, MarkBasePos, MarkLigPos,
+    MarkMarkPos, PairPos, PositionLookup, SinglePos, ValueRecord,
 };
 use write_fonts::tables::gsub::Gsub;
 use write_fonts::tables::gvar::iup::iup_delta_optimize;
@@ -28,6 +28,7 @@ use write_fonts::types::{F2Dot14, GlyphId, Tag};
 
 use crate::variation::space::{iup_delta, support_scalar, tolerance, Axis, Mapping, Space, Span};
 use crate::sfnt::font::{tags, Font, Metric, Points};
+use crate::sfnt::layout::{Lists, WIDE};
 
 pub fn otround(value: f64) -> i32 {
     (value + 0.5).floor() as i32
@@ -321,17 +322,17 @@ impl Pin {
         let mut rebuilt = Vec::with_capacity(count);
         for (index, entry) in instanced.iter().enumerate() {
             let identifier = GlyphId::new(index as u32);
-            let origins: Vec<kurbo13::Point> = entry
+            let origins: Vec<kurbo::Point> = entry
                 .coordinates
                 .iter()
-                .map(|point| kurbo13::Point::new(otround(point.x) as f64, otround(point.y) as f64))
+                .map(|point| kurbo::Point::new(otround(point.x) as f64, otround(point.y) as f64))
                 .collect();
 
             let mut tuples = Vec::new();
             for (region, deltas) in &entry.tuples {
-                let rounded: Vec<kurbo13::Vec2> = deltas
+                let rounded: Vec<kurbo::Vec2> = deltas
                     .iter()
-                    .map(|delta| kurbo13::Vec2::new(otround(delta.x) as f64, otround(delta.y) as f64))
+                    .map(|delta| kurbo::Vec2::new(otround(delta.x) as f64, otround(delta.y) as f64))
                     .collect();
                 if rounded.iter().all(|delta| delta.x == 0.0 && delta.y == 0.0) {
                     continue;
@@ -1146,7 +1147,7 @@ impl Rebase {
             let mut owned: Gsub = gsub.to_owned_table();
             if owned.feature_variations.is_some() {
                 let current = (*owned.feature_variations).clone().map(|found| *found);
-                owned.feature_variations = self.variations(limits, current, &mut owned.feature_list).into();
+                owned.feature_variations = self.variations(limits, current, owned.feature_list_mut()).into();
                 font.put(tags::GSUB, &owned);
             }
         }
@@ -1154,7 +1155,7 @@ impl Rebase {
             let mut owned: Gpos = gpos.to_owned_table();
             if owned.feature_variations.is_some() {
                 let current = (*owned.feature_variations).clone().map(|found| *found);
-                owned.feature_variations = self.variations(limits, current, &mut owned.feature_list).into();
+                owned.feature_variations = self.variations(limits, current, owned.feature_list_mut()).into();
                 font.put(tags::GPOS, &owned);
             }
         }
@@ -1468,6 +1469,7 @@ impl Fold {
                     self.value(record);
                 }
             }
+            SinglePos::Format3(_) | SinglePos::Format4(_) => panic!("{}", WIDE),
         }
     }
 
@@ -1489,10 +1491,12 @@ impl Fold {
                     }
                 }
             }
+            PairPos::Format3(_) | PairPos::Format4(_) => panic!("{}", WIDE),
         }
     }
 
-    pub fn cursive(&self, table: &mut CursivePosFormat1) {
+    pub fn cursive(&self, table: &mut CursivePos) {
+        let CursivePos::Format1(table) = table else { panic!("{}", WIDE) };
         for record in table.entry_exit_record.iter_mut() {
             if let Some(found) = record.entry_anchor.as_mut() {
                 self.anchor(found);
@@ -1503,7 +1507,8 @@ impl Fold {
         }
     }
 
-    pub fn base(&self, table: &mut MarkBasePosFormat1) {
+    pub fn base(&self, table: &mut MarkBasePos) {
+        let MarkBasePos::Format1(table) = table else { panic!("{}", WIDE) };
         for record in table.mark_array.mark_records.iter_mut() {
             self.anchor(&mut record.mark_anchor);
         }
@@ -1516,7 +1521,8 @@ impl Fold {
         }
     }
 
-    pub fn ligature(&self, table: &mut MarkLigPosFormat1) {
+    pub fn ligature(&self, table: &mut MarkLigPos) {
+        let MarkLigPos::Format1(table) = table else { panic!("{}", WIDE) };
         for record in table.mark_array.mark_records.iter_mut() {
             self.anchor(&mut record.mark_anchor);
         }
@@ -1531,7 +1537,8 @@ impl Fold {
         }
     }
 
-    pub fn marks(&self, table: &mut MarkMarkPosFormat1) {
+    pub fn marks(&self, table: &mut MarkMarkPos) {
+        let MarkMarkPos::Format1(table) = table else { panic!("{}", WIDE) };
         for record in table.mark1_array.mark_records.iter_mut() {
             self.anchor(&mut record.mark_anchor);
         }
@@ -1594,7 +1601,7 @@ impl Fold {
     }
 
     pub fn gpos(&self, table: &mut Gpos) {
-        for lookup in table.lookup_list.lookups.iter_mut() {
+        for lookup in table.lookup_list_mut().lookups.iter_mut() {
             self.lookup(lookup);
         }
     }

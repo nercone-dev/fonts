@@ -14,7 +14,7 @@ use write_fonts::types::{F2Dot14, Fixed, GlyphId, GlyphId16, NameId, Tag};
 
 use crate::variation::space::{Axis, Space};
 use crate::sfnt::font::{tags, Font, Metric, Points, Sequences};
-use crate::sfnt::layout::Shifter;
+use crate::sfnt::layout::{Lists, Shifter, WIDE};
 use crate::compose::component::Component;
 
 pub struct Tuple {
@@ -227,13 +227,13 @@ impl Merger {
                     tags::GSUB => {
                         let parsed = read_fonts::tables::gsub::Gsub::read(read_fonts::FontData::new(data)).expect("failed to parse GSUB");
                         let mut owned: Gsub = parsed.to_owned_table();
-                        Merger::spread(&mut owned.script_list, &names);
+                        Merger::spread(owned.script_list_mut(), &names);
                         Some(write_fonts::dump_table(&owned).expect("failed to serialize GSUB"))
                     }
                     _ => {
                         let parsed = read_fonts::tables::gpos::Gpos::read(read_fonts::FontData::new(data)).expect("failed to parse GPOS");
                         let mut owned: Gpos = parsed.to_owned_table();
-                        Merger::spread(&mut owned.script_list, &names);
+                        Merger::spread(owned.script_list_mut(), &names);
                         Some(write_fonts::dump_table(&owned).expect("failed to serialize GPOS"))
                     }
                 }
@@ -413,13 +413,13 @@ impl Merger {
             }
         };
         if let Some(table) = &mut substitutions {
-            let base = self.substitutions.as_ref().expect("GSUB accumulator missing");
-            shifter(base.lookup_list.lookups.len() as u16, base.feature_list.feature_records.len() as u16).gsub(table);
+            let base = self.substitutions.as_mut().expect("GSUB accumulator missing");
+            shifter(base.lookup_list_mut().lookups.len() as u16, base.feature_list_mut().feature_records.len() as u16).gsub(table);
             crate::sfnt::layout::Visit::glyphs(table, &mut renumber);
         }
         if let Some(table) = &mut positioning {
-            let base = self.positioning.as_ref().expect("GPOS accumulator missing");
-            shifter(base.lookup_list.lookups.len() as u16, base.feature_list.feature_records.len() as u16).gpos(table);
+            let base = self.positioning.as_mut().expect("GPOS accumulator missing");
+            shifter(base.lookup_list_mut().lookups.len() as u16, base.feature_list_mut().feature_records.len() as u16).gpos(table);
             crate::sfnt::layout::Visit::glyphs(table, &mut renumber);
         }
         if let Some(table) = &mut definitions {
@@ -431,17 +431,19 @@ impl Merger {
 
         self.store(definitions.as_mut());
 
-        if let (Some(base), Some(table)) = (&mut self.substitutions, substitutions) {
-            base.lookup_list.lookups.extend(table.lookup_list.into_inner().lookups);
-            let features = std::mem::take(&mut base.feature_list.feature_records);
-            let merged = Merger::records(features, table.feature_list.into_inner().feature_records, &mut base.script_list, table.script_list.into_inner());
-            base.feature_list.feature_records = merged;
+        if let (Some(base), Some(mut table)) = (&mut self.substitutions, substitutions) {
+            base.lookup_list_mut().lookups.extend(std::mem::take(&mut table.lookup_list_mut().lookups));
+            let features = std::mem::take(&mut base.feature_list_mut().feature_records);
+            let extra = std::mem::take(&mut table.feature_list_mut().feature_records);
+            let merged = Merger::records(features, extra, base.script_list_mut(), std::mem::take(table.script_list_mut()));
+            base.feature_list_mut().feature_records = merged;
         }
-        if let (Some(base), Some(table)) = (&mut self.positioning, positioning) {
-            base.lookup_list.lookups.extend(table.lookup_list.into_inner().lookups);
-            let features = std::mem::take(&mut base.feature_list.feature_records);
-            let merged = Merger::records(features, table.feature_list.into_inner().feature_records, &mut base.script_list, table.script_list.into_inner());
-            base.feature_list.feature_records = merged;
+        if let (Some(base), Some(mut table)) = (&mut self.positioning, positioning) {
+            base.lookup_list_mut().lookups.extend(std::mem::take(&mut table.lookup_list_mut().lookups));
+            let features = std::mem::take(&mut base.feature_list_mut().feature_records);
+            let extra = std::mem::take(&mut table.feature_list_mut().feature_records);
+            let merged = Merger::records(features, extra, base.script_list_mut(), std::mem::take(table.script_list_mut()));
+            base.feature_list_mut().feature_records = merged;
         }
 
         if let Some(table) = definitions {
@@ -636,8 +638,8 @@ impl Merger {
             match base.attach_list.as_mut() {
                 None => base.attach_list = Some(other).into(),
                 Some(found) => {
-                    let mut glyphs = found.coverage.iter().collect::<Vec<GlyphId16>>();
-                    glyphs.extend(other.coverage.iter());
+                    let mut glyphs = found.coverage.iter().map(Merger::narrow).collect::<Vec<GlyphId16>>();
+                    glyphs.extend(other.coverage.iter().map(Merger::narrow));
                     found.coverage = glyphs.into_iter().collect::<CoverageTable>().into();
                     found.attach_points.extend(other.attach_points);
                 }
@@ -648,8 +650,8 @@ impl Merger {
             match base.lig_caret_list.as_mut() {
                 None => base.lig_caret_list = Some(other).into(),
                 Some(found) => {
-                    let mut glyphs = found.coverage.iter().collect::<Vec<GlyphId16>>();
-                    glyphs.extend(other.coverage.iter());
+                    let mut glyphs = found.coverage.iter().map(Merger::narrow).collect::<Vec<GlyphId16>>();
+                    glyphs.extend(other.coverage.iter().map(Merger::narrow));
                     found.coverage = glyphs.into_iter().collect::<CoverageTable>().into();
                     found.lig_glyphs.extend(other.lig_glyphs);
                 }
@@ -664,6 +666,12 @@ impl Merger {
                 }
             }
         }
+    }
+
+    /// A glyph ID of a coverage table as the 16-bit ID GDEF 1.x uses; panics with [`WIDE`]
+    /// for a larger one.
+    pub fn narrow(glyph: GlyphId) -> GlyphId16 {
+        GlyphId16::try_from(glyph).expect(WIDE)
     }
 
     pub fn mapping(definition: &ClassDef) -> BTreeMap<u16, u16> {
@@ -685,6 +693,7 @@ impl Merger {
                     }
                 }
             }
+            ClassDef::Format3(_) | ClassDef::Format4(_) => panic!("{}", WIDE),
         }
         found
     }
@@ -737,7 +746,7 @@ impl Merger {
         match table {
             tags::GSUB => {
                 let Some(mut owned) = self.substitutions.take() else { return };
-                if owned.lookup_list.lookups.is_empty() {
+                if owned.lookup_list_mut().lookups.is_empty() {
                     self.base.font.remove(tags::GSUB);
                     return;
                 }
@@ -746,7 +755,7 @@ impl Merger {
             }
             _ => {
                 let Some(mut owned) = self.positioning.take() else { return };
-                if owned.lookup_list.lookups.is_empty() {
+                if owned.lookup_list_mut().lookups.is_empty() {
                     self.base.font.remove(tags::GPOS);
                     return;
                 }

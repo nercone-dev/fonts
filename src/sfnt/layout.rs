@@ -2,6 +2,12 @@ use write_fonts::tables::layout::LookupFlag;
 use write_fonts::tables::{gdef, gpos, gsub, layout};
 use write_fonts::types::GlyphId16;
 
+/// The structures that GSUB and GPOS 1.2 (ISO/IEC 14496-22:2026) add for fonts of more than
+/// 65535 glyphs: the 32-bit lists and the subtable formats with 24-bit glyph IDs. Everything
+/// here works on 16-bit glyph IDs, so a table that uses them is refused with this message
+/// rather than read as if it were version 1.0 or 1.1.
+pub const WIDE: &str = "GSUB/GPOS 1.2 structures for more than 65535 glyphs are not supported";
+
 pub trait Visitor {
     fn glyph(&mut self, glyph: &mut GlyphId16) {
         let _ = glyph;
@@ -136,6 +142,55 @@ impl Shifter {
     }
 }
 
+/// The script, feature and lookup lists of a GSUB or GPOS table of version 1.0 or 1.1. A list
+/// whose offset is NULL is read as empty, and becomes an empty list when it is changed.
+/// Panics with [`WIDE`] if the table has the 32-bit lists of version 1.2.
+pub trait Lists {
+    type Lookup;
+
+    fn script_list_mut(&mut self) -> &mut layout::ScriptList;
+    fn feature_list_mut(&mut self) -> &mut layout::FeatureList;
+    fn lookup_list_mut(&mut self) -> &mut layout::LookupList<Self::Lookup>;
+}
+
+impl Lists for gsub::Gsub {
+    type Lookup = gsub::SubstitutionLookup;
+
+    fn script_list_mut(&mut self) -> &mut layout::ScriptList {
+        assert!(self.script_list2.is_none(), "{}", WIDE);
+        self.script_list.get_or_insert_with(Default::default)
+    }
+
+    fn feature_list_mut(&mut self) -> &mut layout::FeatureList {
+        assert!(self.feature_list2.is_none(), "{}", WIDE);
+        self.feature_list.get_or_insert_with(Default::default)
+    }
+
+    fn lookup_list_mut(&mut self) -> &mut layout::LookupList<Self::Lookup> {
+        assert!(self.lookup_list2.is_none(), "{}", WIDE);
+        self.lookup_list.get_or_insert_with(Default::default)
+    }
+}
+
+impl Lists for gpos::Gpos {
+    type Lookup = gpos::PositionLookup;
+
+    fn script_list_mut(&mut self) -> &mut layout::ScriptList {
+        assert!(self.script_list2.is_none(), "{}", WIDE);
+        self.script_list.get_or_insert_with(Default::default)
+    }
+
+    fn feature_list_mut(&mut self) -> &mut layout::FeatureList {
+        assert!(self.feature_list2.is_none(), "{}", WIDE);
+        self.feature_list.get_or_insert_with(Default::default)
+    }
+
+    fn lookup_list_mut(&mut self) -> &mut layout::LookupList<Self::Lookup> {
+        assert!(self.lookup_list2.is_none(), "{}", WIDE);
+        self.lookup_list.get_or_insert_with(Default::default)
+    }
+}
+
 pub fn prune_map(used: &[bool]) -> Vec<u16> {
     let mut map = Vec::with_capacity(used.len());
     let mut next = 0;
@@ -159,30 +214,30 @@ pub fn prune_retain<T>(items: &mut Vec<T>, used: &[bool]) {
 }
 
 pub fn prune_gsub(table: &mut gsub::Gsub) {
-    let mut used = vec![false; table.feature_list.feature_records.len()];
+    let mut used = vec![false; table.feature_list_mut().feature_records.len()];
     table.features(&mut |index| used[*index as usize] = true);
     let map = prune_map(&used);
-    prune_retain(&mut table.feature_list.feature_records, &used);
+    prune_retain(&mut table.feature_list_mut().feature_records, &used);
     table.features(&mut |index| *index = map[*index as usize]);
 
-    let mut used = vec![false; table.lookup_list.lookups.len()];
+    let mut used = vec![false; table.lookup_list_mut().lookups.len()];
     table.lookups(&mut |index| used[*index as usize] = true);
     let map = prune_map(&used);
-    prune_retain(&mut table.lookup_list.lookups, &used);
+    prune_retain(&mut table.lookup_list_mut().lookups, &used);
     table.lookups(&mut |index| *index = map[*index as usize]);
 }
 
 pub fn prune_gpos(table: &mut gpos::Gpos) {
-    let mut used = vec![false; table.feature_list.feature_records.len()];
+    let mut used = vec![false; table.feature_list_mut().feature_records.len()];
     table.features(&mut |index| used[*index as usize] = true);
     let map = prune_map(&used);
-    prune_retain(&mut table.feature_list.feature_records, &used);
+    prune_retain(&mut table.feature_list_mut().feature_records, &used);
     table.features(&mut |index| *index = map[*index as usize]);
 
-    let mut used = vec![false; table.lookup_list.lookups.len()];
+    let mut used = vec![false; table.lookup_list_mut().lookups.len()];
     table.lookups(&mut |index| used[*index as usize] = true);
     let map = prune_map(&used);
-    prune_retain(&mut table.lookup_list.lookups, &used);
+    prune_retain(&mut table.lookup_list_mut().lookups, &used);
     table.lookups(&mut |index| *index = map[*index as usize]);
 }
 
@@ -199,6 +254,7 @@ impl Visit for layout::CoverageTable {
                     record.visit(visitor);
                 }
             }
+            layout::CoverageTable::Format3(_) | layout::CoverageTable::Format4(_) => panic!("{}", WIDE),
         }
     }
 }
@@ -219,6 +275,7 @@ impl Visit for layout::ClassDef {
                     record.visit(visitor);
                 }
             }
+            layout::ClassDef::Format3(_) | layout::ClassDef::Format4(_) => panic!("{}", WIDE),
         }
     }
 }
@@ -309,6 +366,7 @@ impl Visit for layout::SequenceContext {
             layout::SequenceContext::Format1(table) => table.visit(visitor),
             layout::SequenceContext::Format2(table) => table.visit(visitor),
             layout::SequenceContext::Format3(table) => table.visit(visitor),
+            layout::SequenceContext::Format4(_) | layout::SequenceContext::Format5(_) | layout::SequenceContext::Format6(_) => panic!("{}", WIDE),
         }
     }
 }
@@ -388,6 +446,7 @@ impl Visit for layout::ChainedSequenceContext {
             layout::ChainedSequenceContext::Format1(table) => table.visit(visitor),
             layout::ChainedSequenceContext::Format2(table) => table.visit(visitor),
             layout::ChainedSequenceContext::Format3(table) => table.visit(visitor),
+            layout::ChainedSequenceContext::Format4(_) | layout::ChainedSequenceContext::Format5(_) => panic!("{}", WIDE),
         }
     }
 }
@@ -524,9 +583,9 @@ impl Visit for layout::FeatureTableSubstitutionRecord {
 
 impl Visit for gsub::Gsub {
     fn visit(&mut self, visitor: &mut impl Visitor) {
-        self.script_list.visit(visitor);
-        self.feature_list.visit(visitor);
-        self.lookup_list.visit(visitor);
+        self.script_list_mut().visit(visitor);
+        self.feature_list_mut().visit(visitor);
+        self.lookup_list_mut().visit(visitor);
         if let Some(variations) = self.feature_variations.as_mut() {
             variations.visit(visitor);
         }
@@ -553,6 +612,7 @@ impl Visit for gsub::SingleSubst {
         match self {
             gsub::SingleSubst::Format1(table) => table.visit(visitor),
             gsub::SingleSubst::Format2(table) => table.visit(visitor),
+            gsub::SingleSubst::Format3(_) | gsub::SingleSubst::Format4(_) => panic!("{}", WIDE),
         }
     }
 }
@@ -568,6 +628,15 @@ impl Visit for gsub::SingleSubstFormat2 {
         self.coverage.visit(visitor);
         for glyph in &mut self.substitute_glyph_ids {
             visitor.glyph(glyph);
+        }
+    }
+}
+
+impl Visit for gsub::MultipleSubst {
+    fn visit(&mut self, visitor: &mut impl Visitor) {
+        match self {
+            gsub::MultipleSubst::Format1(table) => table.visit(visitor),
+            gsub::MultipleSubst::Format2(_) => panic!("{}", WIDE),
         }
     }
 }
@@ -589,6 +658,15 @@ impl Visit for gsub::Sequence {
     }
 }
 
+impl Visit for gsub::AlternateSubst {
+    fn visit(&mut self, visitor: &mut impl Visitor) {
+        match self {
+            gsub::AlternateSubst::Format1(table) => table.visit(visitor),
+            gsub::AlternateSubst::Format2(_) => panic!("{}", WIDE),
+        }
+    }
+}
+
 impl Visit for gsub::AlternateSubstFormat1 {
     fn visit(&mut self, visitor: &mut impl Visitor) {
         self.coverage.visit(visitor);
@@ -602,6 +680,15 @@ impl Visit for gsub::AlternateSet {
     fn visit(&mut self, visitor: &mut impl Visitor) {
         for glyph in &mut self.alternate_glyph_ids {
             visitor.glyph(glyph);
+        }
+    }
+}
+
+impl Visit for gsub::LigatureSubst {
+    fn visit(&mut self, visitor: &mut impl Visitor) {
+        match self {
+            gsub::LigatureSubst::Format1(table) => table.visit(visitor),
+            gsub::LigatureSubst::Format2(_) => panic!("{}", WIDE),
         }
     }
 }
@@ -664,6 +751,15 @@ impl Visit for gsub::ExtensionSubtable {
     }
 }
 
+impl Visit for gsub::ReverseChainSingleSubst {
+    fn visit(&mut self, visitor: &mut impl Visitor) {
+        match self {
+            gsub::ReverseChainSingleSubst::Format1(table) => table.visit(visitor),
+            gsub::ReverseChainSingleSubst::Format2(_) => panic!("{}", WIDE),
+        }
+    }
+}
+
 impl Visit for gsub::ReverseChainSingleSubstFormat1 {
     fn visit(&mut self, visitor: &mut impl Visitor) {
         self.coverage.visit(visitor);
@@ -681,9 +777,9 @@ impl Visit for gsub::ReverseChainSingleSubstFormat1 {
 
 impl Visit for gpos::Gpos {
     fn visit(&mut self, visitor: &mut impl Visitor) {
-        self.script_list.visit(visitor);
-        self.feature_list.visit(visitor);
-        self.lookup_list.visit(visitor);
+        self.script_list_mut().visit(visitor);
+        self.feature_list_mut().visit(visitor);
+        self.lookup_list_mut().visit(visitor);
         if let Some(variations) = self.feature_variations.as_mut() {
             variations.visit(visitor);
         }
@@ -711,6 +807,7 @@ impl Visit for gpos::SinglePos {
         match self {
             gpos::SinglePos::Format1(table) => table.visit(visitor),
             gpos::SinglePos::Format2(table) => table.visit(visitor),
+            gpos::SinglePos::Format3(_) | gpos::SinglePos::Format4(_) => panic!("{}", WIDE),
         }
     }
 }
@@ -774,6 +871,7 @@ impl Visit for gpos::PairPos {
         match self {
             gpos::PairPos::Format1(table) => table.visit(visitor),
             gpos::PairPos::Format2(table) => table.visit(visitor),
+            gpos::PairPos::Format3(_) | gpos::PairPos::Format4(_) => panic!("{}", WIDE),
         }
     }
 }
@@ -829,6 +927,15 @@ impl Visit for gpos::Class2Record {
     }
 }
 
+impl Visit for gpos::CursivePos {
+    fn visit(&mut self, visitor: &mut impl Visitor) {
+        match self {
+            gpos::CursivePos::Format1(table) => table.visit(visitor),
+            gpos::CursivePos::Format2(_) => panic!("{}", WIDE),
+        }
+    }
+}
+
 impl Visit for gpos::CursivePosFormat1 {
     fn visit(&mut self, visitor: &mut impl Visitor) {
         self.coverage.visit(visitor);
@@ -845,6 +952,15 @@ impl Visit for gpos::EntryExitRecord {
         }
         if let Some(anchor) = self.exit_anchor.as_mut() {
             anchor.visit(visitor);
+        }
+    }
+}
+
+impl Visit for gpos::MarkBasePos {
+    fn visit(&mut self, visitor: &mut impl Visitor) {
+        match self {
+            gpos::MarkBasePos::Format1(table) => table.visit(visitor),
+            gpos::MarkBasePos::Format2(_) => panic!("{}", WIDE),
         }
     }
 }
@@ -890,6 +1006,15 @@ impl Visit for gpos::BaseRecord {
     }
 }
 
+impl Visit for gpos::MarkLigPos {
+    fn visit(&mut self, visitor: &mut impl Visitor) {
+        match self {
+            gpos::MarkLigPos::Format1(table) => table.visit(visitor),
+            gpos::MarkLigPos::Format2(_) => panic!("{}", WIDE),
+        }
+    }
+}
+
 impl Visit for gpos::MarkLigPosFormat1 {
     fn visit(&mut self, visitor: &mut impl Visitor) {
         self.mark_coverage.visit(visitor);
@@ -921,6 +1046,15 @@ impl Visit for gpos::ComponentRecord {
             if let Some(anchor) = anchor.as_mut() {
                 anchor.visit(visitor);
             }
+        }
+    }
+}
+
+impl Visit for gpos::MarkMarkPos {
+    fn visit(&mut self, visitor: &mut impl Visitor) {
+        match self {
+            gpos::MarkMarkPos::Format1(table) => table.visit(visitor),
+            gpos::MarkMarkPos::Format2(_) => panic!("{}", WIDE),
         }
     }
 }

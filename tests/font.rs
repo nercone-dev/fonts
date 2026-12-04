@@ -10,7 +10,7 @@ use read_fonts::tables::glyf::CurvePoint;
 use write_fonts::from_obj::ToOwnedTable;
 use write_fonts::tables::glyf::{Anchor, Bbox, Component, ComponentFlags, CompositeGlyph, Glyph, SimpleGlyph, Transform};
 use write_fonts::tables::maxp::Maxp;
-use write_fonts::types::GlyphId16;
+use write_fonts::types::GlyphId;
 
 use nercone_fonts::sfnt::font::{capacity, charmap, tags, Font};
 
@@ -38,7 +38,7 @@ pub fn simple(contours: &[u16]) -> Vec<u8> {
 
 pub fn composite(components: &[u16]) -> Vec<u8> {
     let bbox = Bbox { x_min: 0, y_min: 0, x_max: 100, y_max: 100 };
-    let entry = |glyph: &u16| Component::new(GlyphId16::new(*glyph), Anchor::Offset { x: 0, y: 0 }, Transform::default(), ComponentFlags::default());
+    let entry = |glyph: &u16| Component::new(GlyphId::new(*glyph as u32), Anchor::Offset { x: 0, y: 0 }, Transform::default(), ComponentFlags::default());
     let mut outline = CompositeGlyph::new(entry(&components[0]), bbox);
     for glyph in &components[1..] {
         outline.add_component(entry(glyph), bbox);

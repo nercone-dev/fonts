@@ -6,7 +6,7 @@ use write_fonts::tables::base::{Axis as BaseAxis, Base, BaseCoord, MinMax};
 use write_fonts::tables::gdef::CaretValue;
 use write_fonts::tables::glyf::{Anchor, Bbox, Glyph};
 use write_fonts::tables::gpos::{
-    AnchorTable, CursivePosFormat1, ExtensionSubtable, MarkArray, MarkBasePosFormat1, MarkLigPosFormat1, MarkMarkPosFormat1, PairPos,
+    AnchorTable, CursivePos, ExtensionSubtable, MarkArray, MarkBasePos, MarkLigPos, MarkMarkPos, PairPos,
     PositionLookup, SinglePos, ValueRecord,
 };
 use write_fonts::tables::gvar::{GlyphDelta, GlyphDeltas, GlyphVariations, Gvar, Tent};
@@ -15,6 +15,7 @@ use write_fonts::types::{F2Dot14, FWord, GlyphId, UfWord};
 
 use crate::variation::space::iup_delta;
 use crate::sfnt::font::{tags, Font, Metric, Points};
+use crate::sfnt::layout::{Lists, WIDE};
 
 pub struct Scaler {
     pub factor: f64,
@@ -335,7 +336,7 @@ impl Scaler {
     pub fn positioning(&self, font: &mut Font) {
         let gpos: Option<write_fonts::tables::gpos::Gpos> = font.read::<read_fonts::tables::gpos::Gpos>().map(|found| found.to_owned_table());
         let Some(mut gpos) = gpos else { return };
-        for lookup in gpos.lookup_list.lookups.iter_mut() {
+        for lookup in gpos.lookup_list_mut().lookups.iter_mut() {
             self.lookup(lookup);
         }
         font.put(tags::GPOS, &gpos);
@@ -370,6 +371,7 @@ impl Scaler {
         match subtable {
             SinglePos::Format1(found) => self.value(&mut found.value_record),
             SinglePos::Format2(found) => found.value_records.iter_mut().for_each(|record| self.value(record)),
+            SinglePos::Format3(_) | SinglePos::Format4(_) => panic!("{}", WIDE),
         }
     }
 
@@ -391,10 +393,12 @@ impl Scaler {
                     }
                 }
             }
+            PairPos::Format3(_) | PairPos::Format4(_) => panic!("{}", WIDE),
         }
     }
 
-    pub fn cursive(&self, subtable: &mut CursivePosFormat1) {
+    pub fn cursive(&self, subtable: &mut CursivePos) {
+        let CursivePos::Format1(subtable) = subtable else { panic!("{}", WIDE) };
         for record in subtable.entry_exit_record.iter_mut() {
             if let Some(found) = record.entry_anchor.as_mut() {
                 self.anchor(found);
@@ -405,7 +409,8 @@ impl Scaler {
         }
     }
 
-    pub fn base(&self, subtable: &mut MarkBasePosFormat1) {
+    pub fn base(&self, subtable: &mut MarkBasePos) {
+        let MarkBasePos::Format1(subtable) = subtable else { panic!("{}", WIDE) };
         self.marks(&mut subtable.mark_array);
         for record in subtable.base_array.base_records.iter_mut() {
             for anchor in record.base_anchors.iter_mut() {
@@ -416,7 +421,8 @@ impl Scaler {
         }
     }
 
-    pub fn ligature(&self, subtable: &mut MarkLigPosFormat1) {
+    pub fn ligature(&self, subtable: &mut MarkLigPos) {
+        let MarkLigPos::Format1(subtable) = subtable else { panic!("{}", WIDE) };
         self.marks(&mut subtable.mark_array);
         for attach in subtable.ligature_array.ligature_attaches.iter_mut() {
             for record in attach.component_records.iter_mut() {
@@ -429,7 +435,8 @@ impl Scaler {
         }
     }
 
-    pub fn mark(&self, subtable: &mut MarkMarkPosFormat1) {
+    pub fn mark(&self, subtable: &mut MarkMarkPos) {
+        let MarkMarkPos::Format1(subtable) = subtable else { panic!("{}", WIDE) };
         self.marks(&mut subtable.mark1_array);
         for record in subtable.mark2_array.mark2_records.iter_mut() {
             for anchor in record.mark2_anchors.iter_mut() {

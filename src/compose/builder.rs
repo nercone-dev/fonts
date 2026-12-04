@@ -16,6 +16,7 @@ use crate::compose::merge::Merger;
 use crate::compose::metrics::Metrics;
 use crate::compose::naming::{Names, Notice};
 use crate::compose::symbols::Cell;
+use crate::sfnt::layout::Lists;
 use crate::error::{Error, Result};
 use crate::outline::convert::Outlines;
 use crate::output::woff::{WOFF, WOFF2};
@@ -318,11 +319,11 @@ impl Builder {
         let coverage: CoverageTable = substitutions.keys().map(|glyph| GlyphId16::new(*glyph)).collect();
         let substitutes: Vec<GlyphId16> = substitutions.values().map(|glyph| GlyphId16::new(*glyph)).collect();
         let single = SingleSubst::Format2(SingleSubstFormat2::new(coverage, substitutes));
-        table.lookup_list.lookups.push(write_fonts::OffsetMarker::new(SubstitutionLookup::Single(Lookup::new(Default::default(), vec![single]))));
-        let added = (table.lookup_list.lookups.len() - 1) as u16;
+        table.lookup_list_mut().lookups.push(write_fonts::OffsetMarker::new(SubstitutionLookup::Single(Lookup::new(Default::default(), vec![single]))));
+        let added = (table.lookup_list_mut().lookups.len() - 1) as u16;
 
         let mut indices: Vec<u16> = table
-            .feature_list
+            .feature_list_mut()
             .feature_records
             .iter()
             .enumerate()
@@ -331,26 +332,26 @@ impl Builder {
             .collect();
 
         if indices.is_empty() {
-            table.feature_list.feature_records.push(FeatureRecord::new(Tag::new(b"rvrn"), Feature::new(None, Vec::new())));
+            table.feature_list_mut().feature_records.push(FeatureRecord::new(Tag::new(b"rvrn"), Feature::new(None, Vec::new())));
 
-            let mut order: Vec<usize> = (0..table.feature_list.feature_records.len()).collect();
-            order.sort_by_key(|index| table.feature_list.feature_records[*index].feature_tag);
+            let mut order: Vec<usize> = (0..table.feature_list_mut().feature_records.len()).collect();
+            order.sort_by_key(|index| table.feature_list_mut().feature_records[*index].feature_tag);
             let mut mapping = vec![0u16; order.len()];
             for (new, old) in order.iter().enumerate() {
                 mapping[*old] = new as u16;
             }
-            let records = std::mem::take(&mut table.feature_list.feature_records);
+            let records = std::mem::take(&mut table.feature_list_mut().feature_records);
             let mut sorted: Vec<Option<FeatureRecord>> = records.into_iter().map(Some).collect();
-            table.feature_list.feature_records = order.iter().map(|old| sorted[*old].take().unwrap()).collect();
+            table.feature_list_mut().feature_records = order.iter().map(|old| sorted[*old].take().unwrap()).collect();
             crate::sfnt::layout::Visit::features(&mut table, &mut |index: &mut u16| *index = mapping[*index as usize]);
 
             let position = table
-                .feature_list
+                .feature_list_mut()
                 .feature_records
                 .iter()
                 .position(|record| record.feature_tag == Tag::new(b"rvrn"))
                 .expect("rvrn feature missing") as u16;
-            for record in table.script_list.script_records.iter_mut() {
+            for record in table.script_list_mut().script_records.iter_mut() {
                 if record.script.default_lang_sys.as_ref().is_none() {
                     record.script.default_lang_sys = Some(LangSys::new(Vec::new())).into();
                 }
@@ -377,7 +378,7 @@ impl Builder {
         let mut records = Vec::new();
         for index in &indices {
             let mut lookups = vec![added];
-            lookups.extend(table.feature_list.feature_records[*index as usize].feature.lookup_list_indices.iter().copied());
+            lookups.extend(table.feature_list_mut().feature_records[*index as usize].feature.lookup_list_indices.iter().copied());
             records.push(FeatureTableSubstitutionRecord::new(*index, Feature::new(None, lookups)));
         }
 

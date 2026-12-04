@@ -1,10 +1,11 @@
 use std::collections::BTreeSet;
 
 use read_fonts::tables::gpos::{Gpos, PositionSubtables};
-use read_fonts::tables::gsub::{Gsub, SubstitutionSubtables};
+use read_fonts::tables::gsub::{Gsub, LigatureSubst, SubstitutionSubtables};
 use read_fonts::tables::layout::{ChainedSequenceContext, SequenceContext};
 
 use crate::sfnt::font::{tags, Font};
+use crate::sfnt::layout::WIDE;
 
 pub const UNICODE_RANGES: [(u32, u32, u32); 169] = [
     (0x0, 0x7F, 0),
@@ -363,6 +364,7 @@ pub fn substitution_context(mut maximum: u16, subtables: &SubstitutionSubtables)
         SubstitutionSubtables::Alternate(tables) if !tables.is_empty() => maximum.max(1),
         SubstitutionSubtables::Ligature(tables) => {
             for table in tables.iter().flatten() {
+                let LigatureSubst::Format1(table) = table else { panic!("{}", WIDE) };
                 for set in table.ligature_sets().iter().flatten() {
                     for ligature in set.ligatures().iter().flatten() {
                         maximum = maximum.max(ligature.component_count());
@@ -415,6 +417,7 @@ pub fn sequence_context(mut maximum: u16, context: &SequenceContext) -> u16 {
             }
         }
         SequenceContext::Format3(table) => maximum = maximum.max(table.glyph_count()),
+        SequenceContext::Format4(_) | SequenceContext::Format5(_) | SequenceContext::Format6(_) => panic!("{}", WIDE),
     }
     maximum
 }
@@ -438,6 +441,7 @@ pub fn chained_context(mut maximum: u16, context: &ChainedSequenceContext) -> u1
         ChainedSequenceContext::Format3(table) => {
             maximum = maximum.max(table.input_glyph_count() + table.lookahead_glyph_count());
         }
+        ChainedSequenceContext::Format4(_) | ChainedSequenceContext::Format5(_) => panic!("{}", WIDE),
     }
     maximum
 }

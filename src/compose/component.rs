@@ -10,6 +10,7 @@ use write_fonts::types::{F2Dot14, GlyphId, Tag};
 use crate::variation::space::{Axis, Mapping, Space};
 use crate::sfnt::font::{tags, Extent, Font, Metric};
 use crate::sfnt::harfbuzz;
+use crate::sfnt::layout::{Lists, WIDE};
 use crate::sfnt::ranges::Private;
 use crate::compose::scale::Scaler;
 use crate::compose::symbols::{Cell, Symbols};
@@ -240,6 +241,7 @@ impl Component {
                 match &mut **subtable {
                     SinglePos::Format1(table) => fill(&mut table.value_record),
                     SinglePos::Format2(table) => table.value_records.iter_mut().for_each(&fill),
+                    SinglePos::Format3(_) | SinglePos::Format4(_) => panic!("{}", WIDE),
                 }
             }
         };
@@ -262,11 +264,12 @@ impl Component {
                             }
                         }
                     }
+                    PairPos::Format3(_) | PairPos::Format4(_) => panic!("{}", WIDE),
                 }
             }
         };
 
-        for lookup in owned.lookup_list.lookups.iter_mut() {
+        for lookup in owned.lookup_list_mut().lookups.iter_mut() {
             match &mut **lookup {
                 PositionLookup::Single(found) => positions(&mut found.subtables),
                 PositionLookup::Pair(found) => pairs(&mut found.subtables),
@@ -277,6 +280,7 @@ impl Component {
                             ExtensionSubtable::Single(extension) => match &mut *extension.extension {
                                 SinglePos::Format1(table) => fill(&mut table.value_record),
                                 SinglePos::Format2(table) => table.value_records.iter_mut().for_each(&fill),
+                                SinglePos::Format3(_) | SinglePos::Format4(_) => panic!("{}", WIDE),
                             },
                             ExtensionSubtable::Pair(extension) => match &mut *extension.extension {
                                 PairPos::Format1(table) => {
@@ -295,6 +299,7 @@ impl Component {
                                         }
                                     }
                                 }
+                                PairPos::Format3(_) | PairPos::Format4(_) => panic!("{}", WIDE),
                             },
                             _ => {}
                         }

@@ -691,8 +691,8 @@ impl Mapping {
                     continue;
                 }
                 let optimized: Vec<GlyphDelta> = iup_delta_optimize(
-                    values.iter().map(|value| kurbo13::Vec2::new(value.x, value.y)).collect(),
-                    origins.iter().map(|value| kurbo13::Point::new(value.x, value.y)).collect(),
+                    values.iter().map(|value| kurbo::Vec2::new(value.x, value.y)).collect(),
+                    origins.iter().map(|value| kurbo::Point::new(value.x, value.y)).collect(),
                     tolerance,
                     &points.ends,
                 ).expect("failed to optimize deltas");

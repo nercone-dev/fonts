@@ -107,11 +107,12 @@ impl Download {
 
     pub fn fetch(url: &str, sha256: &str) -> Result<Vec<u8>> {
         let response = ureq::get(url)
-            .set("User-Agent", &Download::user_agent())
+            .header("User-Agent", &Download::user_agent())
             .call()
             .map_err(|error| Error::new(format!("failed to fetch {}: {}", url, error)))?;
         let mut data = Vec::new();
         response
+            .into_body()
             .into_reader()
             .read_to_end(&mut data)
             .map_err(|error| Error::new(format!("failed to read {}: {}", url, error)))?;

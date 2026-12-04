@@ -74,14 +74,14 @@ pub fn table(font: &Font) -> Gpos {
 }
 
 pub fn kerning(table: &Gpos, script: Tag) -> Vec<u16> {
-    for record in &table.script_list.script_records {
+    for record in &table.script_list.as_ref().expect("missing script list").script_records {
         if record.script_tag != script {
             continue;
         }
         let mut found = Vec::new();
         if let Some(default) = record.script.default_lang_sys.as_ref() {
             for index in &default.feature_indices {
-                let feature = &table.feature_list.feature_records[*index as usize];
+                let feature = &table.feature_list.as_ref().expect("missing feature list").feature_records[*index as usize];
                 if feature.feature_tag == Tag::new(b"kern") {
                     found.extend(feature.feature.lookup_list_indices.iter().copied());
                 }
@@ -95,14 +95,15 @@ pub fn kerning(table: &Gpos, script: Tag) -> Vec<u16> {
 pub fn covered(table: &Gpos, indices: &[u16]) -> BTreeSet<u16> {
     let mut glyphs = BTreeSet::new();
     for index in indices {
-        let Some(lookup) = table.lookup_list.lookups.get(*index as usize) else {
+        let Some(lookup) = table.lookup_list.as_ref().expect("missing lookup list").lookups.get(*index as usize) else {
             continue;
         };
         if let PositionLookup::Pair(found) = &**lookup {
             for subtable in &found.subtables {
                 match &**subtable {
-                    PairPos::Format1(pair) => glyphs.extend(pair.coverage.iter().map(|glyph| glyph.to_u16())),
-                    PairPos::Format2(pair) => glyphs.extend(pair.coverage.iter().map(|glyph| glyph.to_u16())),
+                    PairPos::Format1(pair) => glyphs.extend(pair.coverage.iter().map(|glyph| u16::try_from(glyph.to_u32()).expect("16-bit glyph ID"))),
+                    PairPos::Format2(pair) => glyphs.extend(pair.coverage.iter().map(|glyph| u16::try_from(glyph.to_u32()).expect("16-bit glyph ID"))),
+                    PairPos::Format3(_) | PairPos::Format4(_) => panic!("unexpected GPOS 1.2 pair positioning"),
                 }
             }
         }

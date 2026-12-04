@@ -548,9 +548,5 @@ mod tests {
 
         let data = cff(&information, &glyphs);
         assert_eq!(&data[..4], &[1, 0, 4, 4]);
-
-        let directory = "/private/tmp/claude-501/-Volumes-Developments-nercone-dev-fonts/d08e5eec-1bbb-4368-8fb4-36df636f3bff/scratchpad/cff-test";
-        std::fs::create_dir_all(directory).unwrap();
-        std::fs::write(format!("{}/test.cff", directory), &data).unwrap();
     }
 }
