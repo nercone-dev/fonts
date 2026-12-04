@@ -5,8 +5,8 @@ use write_fonts::from_obj::ToOwnedTable;
 use write_fonts::tables::base::{Axis as BaseAxis, Base, BaseCoord, BaseScript, BaseScriptList, BaseScriptRecord, BaseTagList, BaseValues, MinMax};
 use write_fonts::types::Tag;
 
-use nercone_fonts::font::tags;
-use nercone_fonts::scale::Scaler;
+use nercone_fonts::sfnt::font::tags;
+use nercone_fonts::compose::scale::Scaler;
 
 use common::{build_font, Specimen};
 

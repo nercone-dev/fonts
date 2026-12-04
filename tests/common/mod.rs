@@ -16,9 +16,29 @@ use write_fonts::tables::post::Post;
 use write_fonts::types::{Fixed, GlyphId, NameId, Tag, Version16Dot16};
 use write_fonts::OffsetMarker;
 
-use nercone_fonts::design::{interpolate, iup_delta, support_scalar, Space};
-use nercone_fonts::font::{charmap, tags, Font, Metric, Points};
-use nercone_fonts::naming;
+use nercone_fonts::variation::space::{interpolate, iup_delta, support_scalar, Space};
+use nercone_fonts::sfnt::font::{charmap, tags, Font, Metric, Points};
+use nercone_fonts::compose::naming;
+use nercone_fonts::spec::family::{Family, License, Typeface, Vendor, Version};
+
+/// A family with no sources, for code that only reads its settings.
+pub fn family() -> Family {
+    Family {
+        name: "Test".to_string(),
+        filename: "Test".to_string(),
+        version: Version::parse("1.0").expect("1.0 is a version"),
+        vendor: Vendor { id: "TEST".to_string(), name: "Tester".to_string(), url: None },
+        license: License { name: "Test License".to_string(), url: "https://example.com/".to_string(), path: "licenses/OFL.txt".into() },
+        description: None,
+        base: Typeface { name: "Test".to_string(), sources: Vec::new(), features: None },
+        fallbacks: Vec::new(),
+        symbols: None,
+        monospace: false,
+        serif: false,
+        codepage: None,
+        weights: vec![nercone_fonts::spec::style::Weight::Regular, nercone_fonts::spec::style::Weight::Bold],
+    }
+}
 
 pub struct Specimen {
     pub upem: u16,
@@ -136,7 +156,7 @@ pub fn build_font(glyphs: &[(u32, &str)], specimen: &Specimen) -> Font {
             (*codepoint, index as u16)
         })
         .collect();
-    font.set(tags::CMAP, charmap(&mapping));
+    font.set(tags::CMAP, charmap(&mapping, &Default::default()));
 
     let mut records = vec![
         NameRecord::new(naming::windows.0, naming::windows.1, naming::windows.2, NameId::new(1), OffsetMarker::new("Test".to_string())),

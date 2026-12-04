@@ -1,0 +1,38 @@
+# cargo-deny: run by the test-deny job of nercone-dev/workflows' test.yml, which
+# .github/workflows/test.yml enables. Why each section is set as it is: .docs/ci.md.
+
+[graph]
+all-features = true
+
+[advisories]
+# Every RustSec advisory fails the job. One that does not affect this crate is ignored
+# here by its ID, with the reason beside it, rather than switched off by kind.
+ignore = []
+
+[licenses]
+# The licenses the dependency graph uses today. A dependency under any other license fails
+# the job until it is reviewed and added here.
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "Zlib",
+    "OFL-1.1",
+    # webpki-roots, the certificates ureq trusts (Mozilla's CA list, as data).
+    "CDLA-Permissive-2.0",
+]
+confidence-threshold = 0.9
+
+[bans]
+# Two versions of one crate cost build time, not safety, and are often outside this
+# crate's control: reported, not failed.
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

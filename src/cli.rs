@@ -1,21 +1,43 @@
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Mutex;
 
 use clap::{Parser, Subcommand};
-use rayon::prelude::*;
 
-use crate::build::Builder;
-use crate::constants::{version, Families, Paths};
-use crate::models::{Family, Format};
-use crate::package::Packager;
-
-#[allow(non_upper_case_globals)]
-pub const concurrency: usize = 2;
+use crate::compose::builder::Builder;
+use crate::error::{Error, Result};
+use crate::output::package::Packager;
+use crate::spec::family::Family;
+use crate::spec::format::Format;
+use crate::spec::project::{Project, ProjectFile};
+use crate::spec::source::{Download, Source};
 
 #[derive(Parser)]
-#[command(name = "nercone-fonts", about = "Builds the Nercone composite font families.", version = version)]
+#[command(name = "nercone-fonts", version, about = "Builds composite fonts from the families a project file describes.")]
 pub struct Arguments {
-    #[arg(long, help = "log every step, including skipped work")]
-    pub verbose: bool,
+    /// The project file (TOML) that describes the families; presets/nercone.toml builds Nercone's.
+    #[arg(long, short, global = true, default_value = "presets/nercone.toml")]
+    pub project: PathBuf,
+
+    /// Where downloaded source fonts are kept.
+    #[arg(long, global = true, default_value = "build/sources")]
+    pub cache: PathBuf,
+
+    /// Where built fonts are written.
+    #[arg(long, global = true, default_value = "build/files")]
+    pub output: PathBuf,
+
+    /// Where archives are written.
+    #[arg(long, global = true, default_value = "dist")]
+    pub dist: PathBuf,
+
+    /// The font version (MAJOR.MINOR or MAJOR.MINOR.PATCH), instead of the project file's.
+    #[arg(long = "font-version", global = true)]
+    pub font_version: Option<String>,
+
+    /// Print only errors.
+    #[arg(long, short, global = true)]
+    pub quiet: bool,
 
     #[command(subcommand)]
     pub command: Command,
@@ -23,171 +45,228 @@ pub struct Arguments {
 
 #[derive(Subcommand)]
 pub enum Command {
-    #[command(about = "fetch the source fonts")]
+    /// List the families and collections of the project.
+    List,
+    /// Download the source fonts that are not in the cache yet.
     Download {
-        #[arg(help = "families to act on, all of them by default")]
-        families: Vec<String>,
+        /// Families or collections, all of them by default.
+        names: Vec<String>,
     },
-    #[command(about = "merge the source fonts into build/files")]
+    /// Compose families into the output directory.
     Build {
-        #[arg(help = "families to act on, all of them by default")]
-        families: Vec<String>,
-        #[arg(long, num_args = 1.., help = "file formats to write, all of them by default")]
+        /// Families or collections, all of them by default.
+        names: Vec<String>,
+        /// File formats to write (ttf, otf, woff, woff2), all of them by default.
+        #[arg(long, num_args = 1..)]
         formats: Vec<String>,
-        #[arg(long, default_value_t = concurrency, help = "families to compose at once, each costing a few gigabytes")]
+        /// Families composed at once; each takes a few gigabytes of memory.
+        #[arg(long, default_value_t = 2)]
         jobs: usize,
     },
-    #[command(about = "write dist/ archives from build/files")]
+    /// Archive built families, and collections, into the dist directory.
     Package {
-        #[arg(help = "families and collections to act on, all of them by default")]
-        families: Vec<String>,
-    },
-    #[command(about = "download, build and package")]
-    All {
-        #[arg(help = "families to act on, all of them by default")]
-        families: Vec<String>,
-        #[arg(long, num_args = 1.., help = "file formats to write, all of them by default")]
+        /// Families or collections, every family and collection by default.
+        names: Vec<String>,
+        /// File formats to archive (ttf, otf, woff, woff2), all of them by default.
+        #[arg(long, num_args = 1..)]
         formats: Vec<String>,
-        #[arg(long, default_value_t = concurrency, help = "families to compose at once, each costing a few gigabytes")]
+    },
+    /// Download, build and package.
+    All {
+        /// Families or collections, all of them by default.
+        names: Vec<String>,
+        /// File formats to write (ttf, otf, woff, woff2), all of them by default.
+        #[arg(long, num_args = 1..)]
+        formats: Vec<String>,
+        /// Families composed at once; each takes a few gigabytes of memory.
+        #[arg(long, default_value_t = 2)]
         jobs: usize,
     },
+    /// Print the SHA-256 of files or URLs, for the sha256 field of a project file.
+    Checksum {
+        /// Local files or http(s) URLs.
+        #[arg(required = true)]
+        targets: Vec<String>,
+    },
 }
 
-pub fn families(names: &[String]) -> Vec<Family> {
+impl Arguments {
+    /// Reads the project file. The font version is --font-version, else the file's `version`,
+    /// else the version of this program (which, in nercone-dev/fonts, is the release's).
+    pub fn project(&self) -> Result<Project> {
+        let failed = |error: Error| Error::new(format!("{}: {}", self.project.display(), error));
+        let text = std::fs::read_to_string(&self.project).map_err(|error| Error::new(format!("failed to read {}: {}", self.project.display(), error)))?;
+        let mut file = ProjectFile::parse(&text).map_err(failed)?;
+        if let Some(version) = &self.font_version {
+            file.version = Some(version.clone());
+        }
+        if file.version.is_none() {
+            file.version = Some(env!("CARGO_PKG_VERSION").to_string());
+        }
+        let directory = self.project.parent().unwrap_or(Path::new("."));
+        Project::resolve(file, directory, &self.cache).map_err(failed)
+    }
+}
+
+pub fn formats(names: &[String]) -> Result<Vec<Format>> {
     if names.is_empty() {
-        return Families::all();
+        return Ok(Format::all().to_vec());
     }
-
-    let mut chosen = Vec::new();
-    for name in names {
-        let wanted = name.replace(' ', "").to_lowercase();
-        let matches: Vec<Family> = Families::all()
-            .into_iter()
-            .filter(|family| family.filename.to_lowercase() == wanted || family.name.replace(' ', "").to_lowercase() == wanted)
-            .collect();
-        if matches.is_empty() {
-            eprintln!("unknown family: {}", name);
-            std::process::exit(1);
-        }
-        chosen.extend(matches);
-    }
-
-    chosen
+    names.iter().map(|name| Format::parse(name).ok_or_else(|| Error::new(format!("unknown format: {}", name)))).collect()
 }
 
-pub fn formats(names: &[String]) -> Vec<Format> {
-    if names.is_empty() {
-        return Format::all().to_vec();
+/// One line per family, `family<TAB>FILENAME<TAB>NAME`, then one per collection,
+/// `collection<TAB>NAME<TAB>FAMILY FAMILY ...`: plain to read, and to cut in a script.
+pub fn list(project: &Project) {
+    for family in &project.families {
+        println!("family\t{}\t{}", family.filename, family.name);
     }
-    names
-        .iter()
-        .map(|name| {
-            Format::parse(name).unwrap_or_else(|| {
-                eprintln!("unknown format: {}", name);
-                std::process::exit(1);
-            })
-        })
-        .collect()
+    for collection in &project.collections {
+        println!("collection\t{}\t{}", collection.name, collection.families.join(" "));
+    }
 }
 
-pub fn download(names: &[String]) -> i32 {
-    let chosen = families(names);
-    let sources: Vec<(String, &crate::models::Source)> = Vec::new();
-    let list: Vec<Family> = chosen;
-    let mut seen = std::collections::BTreeMap::new();
-    for family in &list {
-        for source in family.sources() {
-            seen.entry(source.path.clone()).or_insert_with(|| source.clone());
+pub fn download(families: &[&Family], quiet: bool) -> Result<()> {
+    let mut sources: Vec<&Source> = families.iter().flat_map(|family| family.sources()).collect();
+    sources.sort_by(|left, right| left.path.cmp(&right.path));
+    sources.dedup_by(|left, right| left.path == right.path);
+    let written = Download::sources(&sources)?;
+    if !quiet {
+        for path in &written {
+            println!("downloaded {}", path.display());
         }
+        println!("{} source fonts downloaded, {} already present", written.len(), sources.len() - written.len());
     }
-    drop(sources);
-
-    for (path, source) in &seen {
-        if source.download() {
-            println!("downloaded {}", path);
-        } else {
-            println!("already present: {}", path);
-        }
-    }
-
-    println!("{} source fonts in {}", seen.len(), Paths::sources);
-    0
+    Ok(())
 }
 
-pub fn build(names: &[String], wanted: &[String], at_once: usize) -> i32 {
-    let chosen = families(names);
-
-    for family in &chosen {
-        let missing: Vec<String> = family.sources().iter().filter(|source| !source.present()).map(|source| source.path.clone()).collect();
+pub fn build(families: &[&Family], formats: &[Format], jobs: usize, output: &Path, quiet: bool) -> Result<()> {
+    for family in families {
+        let missing: Vec<String> = family.sources().iter().filter(|source| !source.present()).map(|source| source.path.display().to_string()).collect();
         if !missing.is_empty() {
-            eprintln!(
-                "{} needs sources that are missing; run `nercone-fonts download` first: {}",
-                family.name,
-                missing.join(", ")
-            );
-            std::process::exit(1);
+            return Err(Error::new(format!("{} needs sources that are missing; run `download` first: {}", family.name, missing.join(", "))));
         }
     }
 
-    let wanted = formats(wanted);
     let next = AtomicUsize::new(0);
+    let failures: Mutex<Vec<Error>> = Mutex::new(Vec::new());
     std::thread::scope(|scope| {
-        for _ in 0..at_once.max(1).min(chosen.len()) {
+        for _ in 0..jobs.max(1).min(families.len()) {
             scope.spawn(|| {
-                while let Some(family) = chosen.get(next.fetch_add(1, Ordering::Relaxed)) {
-                    let written = Builder::new(family.clone(), Some(wanted.clone()), None).build();
-                    println!("{}: {} files", family.name, written.len());
+                while let Some(family) = families.get(next.fetch_add(1, Ordering::Relaxed)) {
+                    let mut builder = Builder::new((*family).clone(), formats.to_vec(), output);
+                    builder.quiet = quiet;
+                    match builder.build() {
+                        Ok(written) => {
+                            if !quiet {
+                                println!("{}: {} files", family.name, written.len());
+                            }
+                        }
+                        Err(error) => failures.lock().expect("no thread panics while holding the lock").push(error),
+                    }
                 }
             });
         }
     });
 
-    0
+    match failures.into_inner().expect("no thread panics while holding the lock").into_iter().next() {
+        None => Ok(()),
+        Some(error) => Err(error),
+    }
 }
 
-pub fn packagers(names: &[String]) -> Vec<Packager> {
+/// One packager per family named, and one per collection named; with no names, one for every
+/// family and every collection.
+pub fn packagers(project: &Project, names: &[String], formats: &[Format], arguments: &Arguments) -> Result<Vec<Packager>> {
+    let mut packagers = Vec::new();
+    let mut add = |name: &str, families: Vec<&Family>| -> Result<()> {
+        let mut packager = Packager::new(name, families.into_iter().cloned().collect(), &arguments.output, &arguments.dist)?;
+        packager.quiet = arguments.quiet;
+        packager.formats = formats.to_vec();
+        packagers.push(packager);
+        Ok(())
+    };
+
     if names.is_empty() {
-        let mut packagers: Vec<Packager> = Families::all().into_iter().map(Packager::family).collect();
-        packagers.extend(Families::collections().into_iter().map(|(name, group)| Packager::collection(name, group)));
-        return packagers;
+        for family in &project.families {
+            add(&family.filename, vec![family])?;
+        }
+        for collection in &project.collections {
+            add(&collection.name, project.members(collection))?;
+        }
+        return Ok(packagers);
     }
 
-    let mut packagers = Vec::new();
     for name in names {
-        match Families::collection(name) {
-            Some((collection, group)) => packagers.push(Packager::collection(collection, group)),
-            None => packagers.extend(families(std::slice::from_ref(name)).into_iter().map(Packager::family)),
+        match project.collection(name) {
+            Some(collection) => add(&collection.name, project.members(collection))?,
+            None => {
+                for family in project.select(std::slice::from_ref(name))? {
+                    add(&family.filename, vec![family])?;
+                }
+            }
         }
     }
-
-    packagers
+    Ok(packagers)
 }
 
-pub fn package(names: &[String]) -> i32 {
-    packagers(names).par_iter().for_each(|packager| {
-        packager.package();
-    });
+pub fn package(project: &Project, names: &[String], formats: &[Format], arguments: &Arguments) -> Result<()> {
+    for packager in packagers(project, names, formats, arguments)? {
+        packager.package()?;
+    }
+    Ok(())
+}
 
-    0
+pub fn checksum(targets: &[String]) -> Result<()> {
+    for target in targets {
+        let data = if target.starts_with("https://") || target.starts_with("http://") {
+            let response = ureq::get(target)
+                .set("User-Agent", &Download::user_agent())
+                .call()
+                .map_err(|error| Error::new(format!("failed to fetch {}: {}", target, error)))?;
+            let mut data = Vec::new();
+            std::io::Read::read_to_end(&mut response.into_reader(), &mut data).map_err(|error| Error::new(format!("failed to read {}: {}", target, error)))?;
+            data
+        } else {
+            std::fs::read(target).map_err(|error| Error::new(format!("failed to read {}: {}", target, error)))?
+        };
+        println!("{}  {}", Download::sha256(&data), target);
+    }
+    Ok(())
+}
+
+pub fn run(arguments: &Arguments) -> Result<()> {
+    if let Command::Checksum { targets } = &arguments.command {
+        return checksum(targets);
+    }
+
+    let project = arguments.project()?;
+    match &arguments.command {
+        Command::List => {
+            list(&project);
+            Ok(())
+        }
+        Command::Download { names } => download(&project.select(names)?, arguments.quiet),
+        Command::Build { names, formats: wanted, jobs } => build(&project.select(names)?, &formats(wanted)?, *jobs, &arguments.output, arguments.quiet),
+        Command::Package { names, formats: wanted } => package(&project, names, &formats(wanted)?, arguments),
+        Command::All { names, formats: wanted, jobs } => {
+            let families = project.select(names)?;
+            let wanted = formats(wanted)?;
+            download(&families, arguments.quiet)?;
+            build(&families, &wanted, *jobs, &arguments.output, arguments.quiet)?;
+            package(&project, names, &wanted, arguments)
+        }
+        Command::Checksum { .. } => unreachable!("handled above"),
+    }
 }
 
 pub fn main() -> i32 {
     let arguments = Arguments::parse();
-
-    match &arguments.command {
-        Command::Download { families } => download(families),
-        Command::Build { families, formats, jobs } => build(families, formats, *jobs),
-        Command::Package { families } => package(families),
-        Command::All { families, formats, jobs } => {
-            let code = download(families);
-            if code != 0 {
-                return code;
-            }
-            let code = build(families, formats, *jobs);
-            if code != 0 {
-                return code;
-            }
-            package(families)
+    match run(&arguments) {
+        Ok(()) => 0,
+        Err(error) => {
+            eprintln!("error: {}", error);
+            1
         }
     }
 }

@@ -1,0 +1,368 @@
+# Nercone Sans, Nercone Serif and Nercone Mono, each for CJK, JP, SC, TC and KR, each with
+# and without Nerd Fonts: the families nercone-dev/fonts releases.
+#
+# The format of this file is described in docs/project.md. The font version is not set here:
+# it is the release's (the release workflow passes --font-version), or, for a local build,
+# the version of the nercone-fonts program.
+
+[vendor]
+id = "NRCN"
+name = "Nercone"
+
+[license]
+name = "SIL Open Font License, Version 1.1"
+url = "https://openfontlicense.org"
+file = "../licenses/OFL.txt"
+
+# Source typefaces. Every download is pinned (a release, a commit) and checked against its
+# SHA-256, so a build always starts from the same files.
+
+# Inter 4.1 (rsms/inter)
+[typefaces.inter]
+name = "Inter"
+files = [
+    { url = "https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip", sha256 = "9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e", member = "InterVariable.ttf" },
+    { url = "https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip", sha256 = "9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e", member = "InterVariable-Italic.ttf", slope = "italic" },
+]
+
+# Charter 210112 (Matthew Butterick's release of Bitstream Charter)
+[typefaces.charter]
+name = "Charter"
+files = [
+    { url = "https://practicaltypography.com/fonts/Charter%20210112.zip", sha256 = "b40297f1a615f94594bdad0995848eb2223fb53ccb4ea197cabf24439bd811c9", member = "Charter 210112/TTF format (best for Windows)/Charter/Charter Regular.ttf", weight = "Regular" },
+    { url = "https://practicaltypography.com/fonts/Charter%20210112.zip", sha256 = "b40297f1a615f94594bdad0995848eb2223fb53ccb4ea197cabf24439bd811c9", member = "Charter 210112/TTF format (best for Windows)/Charter/Charter Bold.ttf", weight = "Bold" },
+    { url = "https://practicaltypography.com/fonts/Charter%20210112.zip", sha256 = "b40297f1a615f94594bdad0995848eb2223fb53ccb4ea197cabf24439bd811c9", member = "Charter 210112/TTF format (best for Windows)/Charter/Charter Italic.ttf", slope = "italic", weight = "Regular" },
+    { url = "https://practicaltypography.com/fonts/Charter%20210112.zip", sha256 = "b40297f1a615f94594bdad0995848eb2223fb53ccb4ea197cabf24439bd811c9", member = "Charter 210112/TTF format (best for Windows)/Charter/Charter Bold Italic.ttf", slope = "italic", weight = "Bold" },
+]
+
+# Meslo LG S 1.2.1 (andreberg/Meslo-Font)
+[typefaces.meslo]
+name = "Meslo"
+files = [
+    { url = "https://github.com/andreberg/Meslo-Font/raw/09a431d546d211130352c28eb0466e5d7d5aeaf0/dist/v1.2.1/Meslo%20LG%20v1.2.1.zip", sha256 = "d0bcb7668dda8fa1a0f8162d626adb434c32854e243b5bd52a717cf569af08d0", member = "Meslo LG v1.2.1/MesloLGS-Regular.ttf", weight = "Regular" },
+    { url = "https://github.com/andreberg/Meslo-Font/raw/09a431d546d211130352c28eb0466e5d7d5aeaf0/dist/v1.2.1/Meslo%20LG%20v1.2.1.zip", sha256 = "d0bcb7668dda8fa1a0f8162d626adb434c32854e243b5bd52a717cf569af08d0", member = "Meslo LG v1.2.1/MesloLGS-Bold.ttf", weight = "Bold" },
+    { url = "https://github.com/andreberg/Meslo-Font/raw/09a431d546d211130352c28eb0466e5d7d5aeaf0/dist/v1.2.1/Meslo%20LG%20v1.2.1.zip", sha256 = "d0bcb7668dda8fa1a0f8162d626adb434c32854e243b5bd52a717cf569af08d0", member = "Meslo LG v1.2.1/MesloLGS-Italic.ttf", slope = "italic", weight = "Regular" },
+    { url = "https://github.com/andreberg/Meslo-Font/raw/09a431d546d211130352c28eb0466e5d7d5aeaf0/dist/v1.2.1/Meslo%20LG%20v1.2.1.zip", sha256 = "d0bcb7668dda8fa1a0f8162d626adb434c32854e243b5bd52a717cf569af08d0", member = "Meslo LG v1.2.1/MesloLGS-BoldItalic.ttf", slope = "italic", weight = "Bold" },
+]
+
+# Noto Sans CJK and Noto Serif CJK, as variable fonts from google/fonts
+[typefaces.noto-sans-jp]
+name = "Noto Sans JP"
+files = [
+    { url = "https://raw.githubusercontent.com/google/fonts/d8ad87cccae80306c30d5da05a89bc869f284239/ofl/notosansjp/NotoSansJP%5Bwght%5D.ttf", sha256 = "c2f3b4d463500a2ddcd3849cded1fceeb9fd6d1c32e6cbecd568453ba50fc68f" },
+]
+
+[typefaces.noto-sans-sc]
+name = "Noto Sans SC"
+files = [
+    { url = "https://raw.githubusercontent.com/google/fonts/d8ad87cccae80306c30d5da05a89bc869f284239/ofl/notosanssc/NotoSansSC%5Bwght%5D.ttf", sha256 = "a3041811a78c361b1de50f953c805e0244951c21c5bd412f7232ef0d899af0da" },
+]
+
+[typefaces.noto-sans-tc]
+name = "Noto Sans TC"
+files = [
+    { url = "https://raw.githubusercontent.com/google/fonts/d8ad87cccae80306c30d5da05a89bc869f284239/ofl/notosanstc/NotoSansTC%5Bwght%5D.ttf", sha256 = "864727d210d54f2537bbe23b3a839436c3992af72de9322af5270897246bd44f" },
+]
+
+[typefaces.noto-sans-kr]
+name = "Noto Sans KR"
+files = [
+    { url = "https://raw.githubusercontent.com/google/fonts/d8ad87cccae80306c30d5da05a89bc869f284239/ofl/notosanskr/NotoSansKR%5Bwght%5D.ttf", sha256 = "194018e6b2b293a7964f037b25c0249ce1418bc9ab3c971060a03aa57861e252" },
+]
+
+[typefaces.noto-serif-jp]
+name = "Noto Serif JP"
+files = [
+    { url = "https://raw.githubusercontent.com/google/fonts/d8ad87cccae80306c30d5da05a89bc869f284239/ofl/notoserifjp/NotoSerifJP%5Bwght%5D.ttf", sha256 = "2fd527ba12b6a44ec30d796d633360da0aeba6c5d4af1304ce12bb4dc15a7dfc" },
+]
+
+[typefaces.noto-serif-sc]
+name = "Noto Serif SC"
+files = [
+    { url = "https://raw.githubusercontent.com/google/fonts/d8ad87cccae80306c30d5da05a89bc869f284239/ofl/notoserifsc/NotoSerifSC%5Bwght%5D.ttf", sha256 = "050080d9255a86808f2945bffac582b31ef32bc36411ce29563b4961670c66f9" },
+]
+
+[typefaces.noto-serif-tc]
+name = "Noto Serif TC"
+files = [
+    { url = "https://raw.githubusercontent.com/google/fonts/d8ad87cccae80306c30d5da05a89bc869f284239/ofl/notoseriftc/NotoSerifTC%5Bwght%5D.ttf", sha256 = "0077e18f57c6908f4a000969880940bdb0dad057c0e8d98b49dc364c3d1b09c6" },
+]
+
+[typefaces.noto-serif-kr]
+name = "Noto Serif KR"
+files = [
+    { url = "https://raw.githubusercontent.com/google/fonts/d8ad87cccae80306c30d5da05a89bc869f284239/ofl/notoserifkr/NotoSerifKR%5Bwght%5D.ttf", sha256 = "11f8d5de6f1b79195efba3828aaa2ec95c1178f5ae976fb23c8d53250a9938f3" },
+]
+
+# Nerd Fonts 3.5.1 symbols: the proportional set, and the monospaced set for Nercone Mono
+[typefaces.nerd-fonts]
+name = "Nerd Fonts"
+files = [
+    { url = "https://github.com/ryanoasis/nerd-fonts/releases/download/v3.5.1/NerdFontsSymbolsOnly.zip", sha256 = "fdca3682534f6f65e1ccb2345b0362ccf67d9b8eca7c8025330946e93e2473bc", member = "SymbolsNerdFont-Regular.ttf" },
+]
+
+[typefaces.nerd-fonts-mono]
+name = "Nerd Fonts"
+files = [
+    { url = "https://github.com/ryanoasis/nerd-fonts/releases/download/v3.5.1/NerdFontsSymbolsOnly.zip", sha256 = "fdca3682534f6f65e1ccb2345b0362ccf67d9b8eca7c8025330946e93e2473bc", member = "SymbolsNerdFontMono-Regular.ttf" },
+]
+
+# Families. CJK carries the Han characters of all four regions and is set up as Japanese,
+# the first of them; the others carry one region each.
+
+# Nercone Sans: Inter and Noto Sans
+[[families]]
+name = "Nercone Sans CJK"
+base = "inter"
+fallbacks = ["noto-sans-jp", "noto-sans-sc", "noto-sans-tc", "noto-sans-kr"]
+codepage = "japanese"
+
+[[families]]
+name = "Nercone Sans JP"
+base = "inter"
+fallbacks = ["noto-sans-jp"]
+codepage = "japanese"
+
+[[families]]
+name = "Nercone Sans SC"
+base = "inter"
+fallbacks = ["noto-sans-sc"]
+codepage = "simplified-chinese"
+
+[[families]]
+name = "Nercone Sans TC"
+base = "inter"
+fallbacks = ["noto-sans-tc"]
+codepage = "traditional-chinese"
+
+[[families]]
+name = "Nercone Sans KR"
+base = "inter"
+fallbacks = ["noto-sans-kr"]
+codepage = "korean"
+
+[[families]]
+name = "Nercone Sans CJK NF"
+base = "inter"
+fallbacks = ["noto-sans-jp", "noto-sans-sc", "noto-sans-tc", "noto-sans-kr"]
+symbols = "nerd-fonts"
+codepage = "japanese"
+
+[[families]]
+name = "Nercone Sans JP NF"
+base = "inter"
+fallbacks = ["noto-sans-jp"]
+symbols = "nerd-fonts"
+codepage = "japanese"
+
+[[families]]
+name = "Nercone Sans SC NF"
+base = "inter"
+fallbacks = ["noto-sans-sc"]
+symbols = "nerd-fonts"
+codepage = "simplified-chinese"
+
+[[families]]
+name = "Nercone Sans TC NF"
+base = "inter"
+fallbacks = ["noto-sans-tc"]
+symbols = "nerd-fonts"
+codepage = "traditional-chinese"
+
+[[families]]
+name = "Nercone Sans KR NF"
+base = "inter"
+fallbacks = ["noto-sans-kr"]
+symbols = "nerd-fonts"
+codepage = "korean"
+
+# Nercone Serif: Charter and Noto Serif
+[[families]]
+name = "Nercone Serif CJK"
+base = "charter"
+fallbacks = ["noto-serif-jp", "noto-serif-sc", "noto-serif-tc", "noto-serif-kr"]
+serif = true
+codepage = "japanese"
+
+[[families]]
+name = "Nercone Serif JP"
+base = "charter"
+fallbacks = ["noto-serif-jp"]
+serif = true
+codepage = "japanese"
+
+[[families]]
+name = "Nercone Serif SC"
+base = "charter"
+fallbacks = ["noto-serif-sc"]
+serif = true
+codepage = "simplified-chinese"
+
+[[families]]
+name = "Nercone Serif TC"
+base = "charter"
+fallbacks = ["noto-serif-tc"]
+serif = true
+codepage = "traditional-chinese"
+
+[[families]]
+name = "Nercone Serif KR"
+base = "charter"
+fallbacks = ["noto-serif-kr"]
+serif = true
+codepage = "korean"
+
+[[families]]
+name = "Nercone Serif CJK NF"
+base = "charter"
+fallbacks = ["noto-serif-jp", "noto-serif-sc", "noto-serif-tc", "noto-serif-kr"]
+symbols = "nerd-fonts"
+serif = true
+codepage = "japanese"
+
+[[families]]
+name = "Nercone Serif JP NF"
+base = "charter"
+fallbacks = ["noto-serif-jp"]
+symbols = "nerd-fonts"
+serif = true
+codepage = "japanese"
+
+[[families]]
+name = "Nercone Serif SC NF"
+base = "charter"
+fallbacks = ["noto-serif-sc"]
+symbols = "nerd-fonts"
+serif = true
+codepage = "simplified-chinese"
+
+[[families]]
+name = "Nercone Serif TC NF"
+base = "charter"
+fallbacks = ["noto-serif-tc"]
+symbols = "nerd-fonts"
+serif = true
+codepage = "traditional-chinese"
+
+[[families]]
+name = "Nercone Serif KR NF"
+base = "charter"
+fallbacks = ["noto-serif-kr"]
+symbols = "nerd-fonts"
+serif = true
+codepage = "korean"
+
+# Nercone Mono: Meslo LG S and Noto Sans (monospaced: Latin one cell, CJK two)
+[[families]]
+name = "Nercone Mono CJK"
+base = "meslo"
+fallbacks = ["noto-sans-jp", "noto-sans-sc", "noto-sans-tc", "noto-sans-kr"]
+monospace = true
+codepage = "japanese"
+
+[[families]]
+name = "Nercone Mono JP"
+base = "meslo"
+fallbacks = ["noto-sans-jp"]
+monospace = true
+codepage = "japanese"
+
+[[families]]
+name = "Nercone Mono SC"
+base = "meslo"
+fallbacks = ["noto-sans-sc"]
+monospace = true
+codepage = "simplified-chinese"
+
+[[families]]
+name = "Nercone Mono TC"
+base = "meslo"
+fallbacks = ["noto-sans-tc"]
+monospace = true
+codepage = "traditional-chinese"
+
+[[families]]
+name = "Nercone Mono KR"
+base = "meslo"
+fallbacks = ["noto-sans-kr"]
+monospace = true
+codepage = "korean"
+
+[[families]]
+name = "Nercone Mono CJK NF"
+base = "meslo"
+fallbacks = ["noto-sans-jp", "noto-sans-sc", "noto-sans-tc", "noto-sans-kr"]
+symbols = "nerd-fonts-mono"
+monospace = true
+codepage = "japanese"
+
+[[families]]
+name = "Nercone Mono JP NF"
+base = "meslo"
+fallbacks = ["noto-sans-jp"]
+symbols = "nerd-fonts-mono"
+monospace = true
+codepage = "japanese"
+
+[[families]]
+name = "Nercone Mono SC NF"
+base = "meslo"
+fallbacks = ["noto-sans-sc"]
+symbols = "nerd-fonts-mono"
+monospace = true
+codepage = "simplified-chinese"
+
+[[families]]
+name = "Nercone Mono TC NF"
+base = "meslo"
+fallbacks = ["noto-sans-tc"]
+symbols = "nerd-fonts-mono"
+monospace = true
+codepage = "traditional-chinese"
+
+[[families]]
+name = "Nercone Mono KR NF"
+base = "meslo"
+fallbacks = ["noto-sans-kr"]
+symbols = "nerd-fonts-mono"
+monospace = true
+codepage = "korean"
+
+# Archives that hold every family of one kind.
+[collections]
+NerconeSans = [
+    "NerconeSansCJK",
+    "NerconeSansJP",
+    "NerconeSansSC",
+    "NerconeSansTC",
+    "NerconeSansKR",
+    "NerconeSansCJKNF",
+    "NerconeSansJPNF",
+    "NerconeSansSCNF",
+    "NerconeSansTCNF",
+    "NerconeSansKRNF",
+]
+NerconeSerif = [
+    "NerconeSerifCJK",
+    "NerconeSerifJP",
+    "NerconeSerifSC",
+    "NerconeSerifTC",
+    "NerconeSerifKR",
+    "NerconeSerifCJKNF",
+    "NerconeSerifJPNF",
+    "NerconeSerifSCNF",
+    "NerconeSerifTCNF",
+    "NerconeSerifKRNF",
+]
+NerconeMono = [
+    "NerconeMonoCJK",
+    "NerconeMonoJP",
+    "NerconeMonoSC",
+    "NerconeMonoTC",
+    "NerconeMonoKR",
+    "NerconeMonoCJKNF",
+    "NerconeMonoJPNF",
+    "NerconeMonoSCNF",
+    "NerconeMonoTCNF",
+    "NerconeMonoKRNF",
+]

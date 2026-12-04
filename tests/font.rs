@@ -12,7 +12,7 @@ use write_fonts::tables::glyf::{Anchor, Bbox, Component, ComponentFlags, Composi
 use write_fonts::tables::maxp::Maxp;
 use write_fonts::types::GlyphId16;
 
-use nercone_fonts::font::{capacity, charmap, tags, Font};
+use nercone_fonts::sfnt::font::{capacity, charmap, tags, Font};
 
 use common::{build_font, Specimen};
 
@@ -156,7 +156,7 @@ pub fn assorted() -> BTreeMap<u32, u16> {
 #[test]
 fn test_charmap_maps_every_character_through_the_subtables_it_states() {
     let mapping = assorted();
-    let table = charmap(&mapping);
+    let table = charmap(&mapping, &Default::default());
     let plane: BTreeMap<u32, u16> = mapping.iter().filter(|(code, _)| **code <= 0xFFFF).map(|(code, glyph)| (*code, *glyph)).collect();
 
     let subtables = subtables(&table);
@@ -175,7 +175,7 @@ fn test_charmap_states_the_subtables_every_shaper_reads() {
         (scattered(0x20000..0x20100), vec![(3, 10, 12)]),
         (assorted(), vec![(0, 3, 4), (3, 1, 4), (3, 10, 12)]),
     ] {
-        let table = charmap(&mapping);
+        let table = charmap(&mapping, &Default::default());
         let found: Vec<(u16, u16, u16)> = subtables(&table).into_iter().map(|(platform, encoding, format, _)| (platform, encoding, format)).collect();
         assert_eq!(found, wanted);
     }
@@ -186,7 +186,7 @@ fn test_charmap_states_a_format_4_subtable_for_a_font_of_many_characters() {
     let mut mapping = scattered(0x3400..0x9FA0);
     mapping.extend(scattered(0x20000..0x20100));
 
-    let table = charmap(&mapping);
+    let table = charmap(&mapping, &Default::default());
     let plane: BTreeMap<u32, u16> = mapping.iter().filter(|(code, _)| **code <= 0xFFFF).map(|(code, glyph)| (*code, *glyph)).collect();
     assert!(plane.len() > 27000, "the mapping under test is too small to prove anything");
 
@@ -199,7 +199,7 @@ fn test_charmap_states_a_format_4_subtable_for_a_font_of_many_characters() {
 #[test]
 fn test_format_4_states_the_header_the_specification_defines() {
     let mapping = assorted();
-    let table = charmap(&mapping);
+    let table = charmap(&mapping, &Default::default());
     let cmap = Cmap::read(FontData::new(&table)).expect("failed to parse cmap");
 
     let record = cmap.encoding_records().iter().find(|record| (record.platform_id() as u16, record.encoding_id()) == (3, 1)).expect("no format 4 subtable");
@@ -253,7 +253,7 @@ fn test_format_4_states_the_header_the_specification_defines() {
 #[test]
 fn test_charmap_keeps_every_character_reachable_when_format_4_overflows() {
     for mapping in [scattered(0xE00..0xFFFF), scattered((0..21000u32).map(|index| index * 3))] {
-        let table = charmap(&mapping);
+        let table = charmap(&mapping, &Default::default());
         let subtables = subtables(&table);
 
         let bmp = subtables.iter().find(|(platform, encoding, _, _)| (*platform, *encoding) == (3, 1));

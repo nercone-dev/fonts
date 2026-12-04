@@ -1,7 +1,7 @@
 ![](assets/fonts.png)
 
 # Fonts
-私のWebサイトや制作物で使用するために作成した合成フォントを保管しておくためのリポジトリです。
+作成した合成フォントとそのビルドツールを保管しておくためのリポジトリ
 
 ## Nercone Sans CJK/JP/SC/TC/KR
 InterとNoto Sans JP/SC/TC/KRの合成フォントです。

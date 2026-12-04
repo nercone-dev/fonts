@@ -5,29 +5,15 @@ use std::collections::{BTreeMap, BTreeSet};
 use write_fonts::from_obj::ToOwnedTable;
 use write_fonts::types::Tag;
 
-use nercone_fonts::design::Axis;
-use nercone_fonts::font::Font;
-use nercone_fonts::models::{Family, License, Slope, Style, Typeface, Weight};
-use nercone_fonts::naming::{Names, Notice};
+use nercone_fonts::variation::space::Axis;
+use nercone_fonts::sfnt::font::Font;
+use nercone_fonts::spec::style::{Slope, Style, Weight};
+use nercone_fonts::compose::naming::{Names, Notice};
 
-use common::{build_font, Specimen};
+use common::{build_font, family, Specimen};
 
 #[allow(non_upper_case_globals)]
 pub const ribbi: [&str; 4] = ["Regular", "Italic", "Bold", "Bold Italic"];
-
-pub fn family() -> Family {
-    Family {
-        name: "Test".to_string(),
-        filename: "Test".to_string(),
-        license: License { name: "Test License", url: "https://example.com/", filepath: "licenses/OFL.txt", filename: "LICENSE" },
-        latin: Typeface { name: "Test".to_string(), sources: Vec::new(), prefix: String::new() },
-        cjk: Vec::new(),
-        symbols: None,
-        typeface: "Sans".to_string(),
-        region: "CJK".to_string(),
-        monospace: false,
-    }
-}
 
 pub fn styled(weight: Option<Weight>, slope: Slope) -> Style {
     Style { weight, slope }
@@ -44,7 +30,7 @@ pub fn named(style: &Style) -> Font {
         true => Axis::new(100.0, 400.0, 900.0),
         false => Axis::new(style.value(), style.value(), style.value()),
     };
-    Names::new(&family(), style, &axis, "1.0", "").apply(&mut font);
+    Names::new(&family(), style, &axis, "").apply(&mut font);
     font
 }
 
@@ -135,7 +121,7 @@ fn test_the_unique_identifier_tells_every_face_apart() {
         let font = named(style);
         let value = read(&font, Names::IDENTIFIER).expect("missing unique identifier");
         let postscript = read(&font, Names::POSTSCRIPT).expect("missing postscript name");
-        assert_eq!(value, format!("1.0;NRCN;{}", postscript), "{:?}", style);
+        assert_eq!(value, format!("1.0;{};{}", family().vendor.id, postscript), "{:?}", style);
         found.insert(value);
     }
 
@@ -265,10 +251,31 @@ fn test_a_single_weight_keeps_its_prefix_while_it_keeps_an_axis() {
         let mut specimen = Specimen::new();
         specimen.axes = vec![("opsz", 14.0, 14.0, 32.0)];
         let mut font = build_font(&[(0x41, "A"), (0x56, "V")], &specimen);
-        Names::new(&family(), &style, &Axis::new(400.0, 400.0, 400.0), "1.0", "").apply(&mut font);
+        Names::new(&family(), &style, &Axis::new(400.0, 400.0, 400.0), "").apply(&mut font);
 
         let prefix = read(&font, Names::VARIATIONS).expect("missing variations prefix");
         assert!(prefix.chars().all(|entry| entry.is_ascii_alphanumeric()), "{:?}", prefix);
         assert_eq!(prefix, read(&font, Names::POSTSCRIPT).expect("missing postscript name").replace('-', ""), "{:?}", style);
+    }
+}
+
+#[test]
+fn test_weights_beyond_bold_are_the_regular_of_their_own_family() {
+    // A legacy (name ID 1/2) family has at most Regular, Italic, Bold and Bold Italic; any
+    // other weight is the Regular or Italic of a family named after it, and the full name
+    // (name ID 4) names the weight once.
+    for (weight, word) in [(Weight::ExtraBold, "ExtraBold"), (Weight::Black, "Black"), (Weight::Light, "Light")] {
+        for slope in Slope::all() {
+            let style = styled(Some(weight), slope);
+            let font = named(&style);
+            let (variant, full) = match slope.italic() {
+                true => ("Italic", format!("Test {} Italic", word)),
+                false => ("Regular", format!("Test {}", word)),
+            };
+            assert_eq!(read(&font, Names::FAMILY), Some(format!("Test {}", word)), "{:?}", style);
+            assert_eq!(read(&font, Names::VARIANT).as_deref(), Some(variant), "{:?}", style);
+            assert_eq!(read(&font, Names::FULL), Some(full), "{:?}", style);
+            assert_eq!(read(&font, Names::TYPOGRAPHIC_FAMILY).as_deref(), Some("Test"), "{:?}", style);
+        }
     }
 }

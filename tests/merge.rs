@@ -9,10 +9,10 @@ use write_fonts::tables::gpos::{Gpos, PairPos, PairSet, PairValueRecord, Positio
 use write_fonts::tables::layout::{CoverageTable, Feature, FeatureList, FeatureRecord, LangSys, Lookup, LookupFlag, Script, ScriptList, ScriptRecord};
 use write_fonts::types::{GlyphId16, Tag};
 
-use nercone_fonts::design::{Axis, Space};
-use nercone_fonts::font::{tags, Font};
-use nercone_fonts::merge::Merger;
-use nercone_fonts::prepare::Component;
+use nercone_fonts::variation::space::{Axis, Space};
+use nercone_fonts::sfnt::font::{tags, Font};
+use nercone_fonts::compose::merge::Merger;
+use nercone_fonts::compose::component::Component;
 
 use common::{build_font, Specimen};
 
@@ -148,4 +148,42 @@ fn test_default_script_keeps_kerning_from_every_component() {
 
     let glyphs = covered(&table, &kerning(&table, Tag::new(b"DFLT")));
     assert!(glyphs.contains(&1), "{:?}", glyphs);
+}
+
+/// The lookups each feature of a language system reaches, by feature tag.
+fn reached(features: &[FeatureRecord], language: &LangSys) -> std::collections::BTreeMap<Tag, BTreeSet<u16>> {
+    let mut found = std::collections::BTreeMap::new();
+    for index in &language.feature_indices {
+        let record = &features[*index as usize];
+        found.entry(record.feature_tag).or_insert_with(BTreeSet::new).extend(record.feature.lookup_list_indices.iter().copied());
+    }
+    found
+}
+
+#[test]
+fn test_a_language_one_source_lacks_takes_that_sources_default_language_system() {
+    // OpenType (ScriptList): when a font does not list a language system for a language, the
+    // default language system of the script applies. The base lists only the default of latn;
+    // the addon also lists JAN. Shaping Japanese text must therefore still reach the base's
+    // kerning in the merged font.
+    let kern = |lookups: Vec<u16>| FeatureRecord::new(Tag::new(b"kern"), Feature::new(None, lookups));
+    let base = vec![kern(vec![0])];
+    let extra = vec![kern(vec![1]), FeatureRecord::new(Tag::new(b"palt"), Feature::new(None, vec![2]))];
+
+    let mut scripts = ScriptList::new(vec![ScriptRecord::new(Tag::new(b"latn"), Script::new(Some(LangSys::new(vec![0])), Vec::new()))]);
+    let addon = Script::new(
+        Some(LangSys::new(vec![1, 2])),
+        vec![write_fonts::tables::layout::LangSysRecord::new(Tag::new(b"JAN "), LangSys::new(vec![1, 2]))],
+    );
+    let others = ScriptList::new(vec![ScriptRecord::new(Tag::new(b"latn"), addon)]);
+
+    let features = Merger::records(base, extra, &mut scripts, others);
+    let latn = &scripts.script_records.iter().find(|record| record.script_tag == Tag::new(b"latn")).expect("latn is kept").script;
+
+    let expected: std::collections::BTreeMap<Tag, BTreeSet<u16>> = [(Tag::new(b"kern"), BTreeSet::from([0, 1])), (Tag::new(b"palt"), BTreeSet::from([2]))].into_iter().collect();
+    let default = latn.default_lang_sys.as_ref().expect("a default language system");
+    assert_eq!(reached(&features, default), expected);
+
+    let japanese = latn.lang_sys_records.iter().find(|record| record.lang_sys_tag == Tag::new(b"JAN ")).expect("JAN is kept");
+    assert_eq!(reached(&features, &japanese.lang_sys), expected);
 }

@@ -1,0 +1,44 @@
+name: Test
+
+# Formatting is left out (the sources are not formatted with cargo fmt); clippy, the tests,
+# rustdoc, OSV-Scanner and cargo-deny run through nercone-dev/workflows. Runs on pushes to
+# main and on pull requests, and is called from release.yml with profile: release, so the
+# release runs the same checks. See .docs/ci.md.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      profile:
+        description: Cargo profile to build and test with (dev or release)
+        type: string
+        default: dev
+
+permissions:
+  contents: read
+
+# github.workflow is the caller's name when this runs from workflow_call; "-test-" keeps
+# this group apart from the caller's.
+concurrency:
+  group: ${{ github.workflow }}-test-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test
+    uses: nercone-dev/workflows/.github/workflows/test.yml@main
+    with:
+      platforms: linux-x86_64 macos-aarch64
+      # HarfBuzz, which the subsetter is compiled from, is the submodule vendor/harfbuzz.
+      submodules: "true"
+      rust-profile: ${{ inputs.profile || 'dev' }}
+      test-rust: true
+      # The sources are not formatted with cargo fmt.
+      rust-fmt: false
+      test-rustdoc: true
+      test-osv: true
+      # Advisories, licenses, bans and sources, as deny.toml sets them.
+      test-deny: true

@@ -3,9 +3,9 @@ mod common;
 use read_fonts::tables::glyf::CurvePoint;
 use write_fonts::tables::glyf::{Bbox, Glyph, SimpleGlyph};
 
-use nercone_fonts::font::{tags, Extent};
-use nercone_fonts::prepare::Component;
-use nercone_fonts::symbols::{Align, Cell, Placement, Stretch, Symbols};
+use nercone_fonts::sfnt::font::{tags, Extent};
+use nercone_fonts::compose::component::Component;
+use nercone_fonts::compose::symbols::{Align, Cell, Placement, Stretch, Symbols};
 
 use common::{build_font, Specimen};
 
@@ -20,7 +20,10 @@ pub fn outline(bounds: (i16, i16, i16, i16)) -> SimpleGlyph {
     SimpleGlyph { bbox: Bbox { x_min, y_min, x_max, y_max }, contours: vec![contour.into()], instructions: Vec::new(), overlaps: false }
 }
 
-pub fn component(entries: &[(u32, &'static str, (i16, i16, i16, i16))]) -> Component {
+/// A codepoint, its glyph name, and the glyph's bounds (x_min, y_min, x_max, y_max).
+pub type Entry = (u32, &'static str, (i16, i16, i16, i16));
+
+pub fn component(entries: &[Entry]) -> Component {
     let names: Vec<(u32, &str)> = entries.iter().map(|(codepoint, name, _)| (*codepoint, *name)).collect();
     let font = build_font(&names, &Specimen::new());
     let mut component = Component::new(font, "Symbols", None, None);

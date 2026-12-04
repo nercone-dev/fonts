@@ -1,138 +1,172 @@
 name: Release
 
+# Runs for a vX.Y.Z tag that is pushed or a release that is published: the tests of
+# test.yml in the release profile, then every family of presets/nercone.toml is composed
+# and archived, the collections are archived from those, and nercone-dev/workflows'
+# release writes the version into Cargo.toml and attaches the archives to the release.
+# See .docs/ci.md.
+
 on:
+  push:
+    tags: ["v*"]
   release:
     types: [published]
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: "アセットを添付する既存リリースのタグ"
-        required: true
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: release-${{ github.event.release.tag_name || inputs.tag }}
+  group: ${{ github.workflow }}-${{ github.event.release.tag_name || github.ref_name }}
   cancel-in-progress: false
 
 env:
   CARGO_TERM_COLOR: always
-  TAG: ${{ github.event.release.tag_name || inputs.tag }}
-  GH_TOKEN: ${{ github.token }}
 
 jobs:
+  # Before the tests: a run that another run handles (the push of a tag whose release is
+  # published) or a prerelease skips the tests and the release.
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    outputs:
+      skip: ${{ steps.release.outputs.skip }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - id: release
+        uses: nercone-dev/workflows/actions/release@main
+
+  test:
+    name: Test
+    needs: plan
+    if: needs.plan.outputs.skip != 'true'
+    uses: ./.github/workflows/test.yml
+    with:
+      profile: release
+
+  # The program, built once, and the families and collections of the preset, which the
+  # jobs below are made of.
   compile:
     name: Compile
+    needs: test
     runs-on: ubuntu-latest
+    outputs:
+      families: ${{ steps.list.outputs.families }}
+      collections: ${{ steps.list.outputs.collections }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
-          submodules: recursive
-
+          # A tag by name: the release workflow moves the tag onto its version commit, and
+          # checkout fails on a tag that has moved since the run started.
+          ref: ${{ startsWith(github.ref, 'refs/tags/') && github.ref || '' }}
+          submodules: true
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
-
       - uses: Swatinem/rust-cache@v2
-
-      - name: Build the binary
-        run: cargo build --release
-
-      - uses: actions/upload-artifact@v4
+      - name: Build
+        run: cargo build --release --locked
+      - id: list
+        name: List the families and collections
+        run: |
+          set -euo pipefail
+          ./target/release/nercone-fonts list > list.tsv
+          echo "families=$(awk -F '\t' '$1 == "family" { print $2 }' list.tsv | jq -Rnc '[inputs]')" >> "$GITHUB_OUTPUT"
+          echo "collections=$(awk -F '\t' '$1 == "collection" { print $2 }' list.tsv | jq -Rnc '[inputs]')" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
         with:
-          name: nercone-fonts
+          name: program
           path: target/release/nercone-fonts
           retention-days: 1
 
-  families:
+  family:
     name: ${{ matrix.family }}
-    needs: compile
+    needs: [plan, compile]
     runs-on: ubuntu-latest
     strategy:
-      fail-fast: false
+      fail-fast: true
       matrix:
-        family:
-          - NerconeSansCJK
-          - NerconeSansJP
-          - NerconeSansSC
-          - NerconeSansTC
-          - NerconeSansKR
-          - NerconeSansCJKNF
-          - NerconeSansJPNF
-          - NerconeSansSCNF
-          - NerconeSansTCNF
-          - NerconeSansKRNF
-          - NerconeSerifCJK
-          - NerconeSerifJP
-          - NerconeSerifSC
-          - NerconeSerifTC
-          - NerconeSerifKR
-          - NerconeSerifCJKNF
-          - NerconeSerifJPNF
-          - NerconeSerifSCNF
-          - NerconeSerifTCNF
-          - NerconeSerifKRNF
-          - NerconeMonoCJK
-          - NerconeMonoJP
-          - NerconeMonoSC
-          - NerconeMonoTC
-          - NerconeMonoKR
-          - NerconeMonoCJKNF
-          - NerconeMonoJPNF
-          - NerconeMonoSCNF
-          - NerconeMonoTCNF
-          - NerconeMonoKRNF
+        family: ${{ fromJSON(needs.compile.outputs.families) }}
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
         with:
-          name: nercone-fonts
-          path: .
-
-      - name: Compose and package the family
+          ref: ${{ startsWith(github.ref, 'refs/tags/') && github.ref || '' }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: program
+      - name: Download, compose and archive
+        env:
+          FAMILY: ${{ matrix.family }}
+          VERSION: ${{ needs.plan.outputs.version }}
         run: |
+          set -euo pipefail
           chmod +x nercone-fonts
-          ./nercone-fonts all "${{ matrix.family }}" --jobs 1
-
-      - name: Attach the archive to the release
-        run: gh release upload "$TAG" "dist/${{ matrix.family }}.tar.xz" --clobber
-
-      - uses: actions/upload-artifact@v4
+          ./nercone-fonts --font-version "$VERSION" all "$FAMILY" --jobs 1
+      # The release workflow attaches every fonts-*/*.tar.xz of the run.
+      - uses: actions/upload-artifact@v7
         with:
-          name: files-${{ matrix.family }}
-          path: build/files
+          name: fonts-${{ matrix.family }}
+          path: dist/${{ matrix.family }}.tar.xz
+          if-no-files-found: error
+          retention-days: 1
+          # Already compressed with xz.
+          compression-level: 0
+
+  # A collection archive is its families' archives merged under its own name: every family
+  # of a collection has the same license, and their files never share a name.
+  collection:
+    name: ${{ matrix.collection }}
+    needs: [compile, family]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        collection: ${{ fromJSON(needs.compile.outputs.collections) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ startsWith(github.ref, 'refs/tags/') && github.ref || '' }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: program
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: fonts-*
+          path: families
+          merge-multiple: true
+      - name: Merge the archives of the families
+        env:
+          COLLECTION: ${{ matrix.collection }}
+        run: |
+          set -euo pipefail
+          chmod +x nercone-fonts
+          members=$(./nercone-fonts list | awk -F '\t' -v name="$COLLECTION" '$1 == "collection" && $2 == name { print $3 }')
+          [ -n "$members" ] || { echo "::error::$COLLECTION has no families"; exit 1; }
+          mkdir -p "merge/$COLLECTION" dist
+          for family in $members; do
+            tar -xJf "families/$family.tar.xz" -C merge
+            cp -R "merge/$family/." "merge/$COLLECTION/"
+            rm -r "merge/$family"
+          done
+          tar -C merge -cJf "dist/$COLLECTION.tar.xz" "$COLLECTION"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: fonts-${{ matrix.collection }}
+          path: dist/${{ matrix.collection }}.tar.xz
+          if-no-files-found: error
           retention-days: 1
           compression-level: 0
 
-  collections:
-    name: ${{ matrix.collection }}
-    needs: families
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        collection:
-          - NerconeSans
-          - NerconeSerif
-          - NerconeMono
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: nercone-fonts
-          path: .
-
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: files-${{ matrix.collection }}*
-          merge-multiple: true
-          path: build/files
-
-      - name: Package the collection
-        run: |
-          chmod +x nercone-fonts
-          ./nercone-fonts package "${{ matrix.collection }}"
-
-      - name: Attach the archive to the release
-        run: gh release upload "$TAG" "dist/${{ matrix.collection }}.tar.xz" --clobber
+  release:
+    name: Release
+    needs: collection
+    permissions:
+      contents: write
+    uses: nercone-dev/workflows/.github/workflows/release.yml@main
+    with:
+      platforms: linux-x86_64
+      submodules: "true"
+      version: true
+      version-files: Cargo.toml
+      package: true
+      release-files: fonts-*/*.tar.xz

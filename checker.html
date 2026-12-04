@@ -11,15 +11,15 @@
       @font-face { font-family: "Nercone Serif JP NF"; src: url("build/files/NerconeSerifJPNF-Regular.woff2"); }
       @font-face { font-family: "Nercone Mono JP NF"; src: url("build/files/NerconeMonoJPNF-Regular.woff2"); }
 
-      @font-face { font-family: "Inter"; src: url("build/sources/inter/InterVariable.ttf"); }
-      @font-face { font-family: "Charter"; src: url("build/sources/charter/Charter Regular.ttf"); }
-      @font-face { font-family: "MesloLGS"; src: url("build/sources/meslo/MesloLGS-Regular.ttf"); }
+      @font-face { font-family: "Inter"; src: url("build/sources/9883fdd4a49d4fb6/InterVariable.ttf"); }
+      @font-face { font-family: "Charter"; src: url("build/sources/b40297f1a615f945/Charter%20210112/TTF%20format%20(best%20for%20Windows)/Charter/Charter%20Regular.ttf"); }
+      @font-face { font-family: "MesloLGS"; src: url("build/sources/d0bcb7668dda8fa1/Meslo%20LG%20v1.2.1/MesloLGS-Regular.ttf"); }
 
-      @font-face { font-family: "Noto Sans JP"; src: url("build/sources/noto/NotoSansJP.ttf"); }
-      @font-face { font-family: "Noto Serif JP"; src: url("build/sources/noto/NotoSerifJP.ttf"); }
+      @font-face { font-family: "Noto Sans JP"; src: url("build/sources/c2f3b4d463500a2d/NotoSansJP%255Bwght%255D.ttf"); }
+      @font-face { font-family: "Noto Serif JP"; src: url("build/sources/2fd527ba12b6a44e/NotoSerifJP%255Bwght%255D.ttf"); }
 
-      @font-face { font-family: "Symbols Nerd Font"; src: url("build/sources/nerd-fonts/SymbolsNerdFont-Regular.ttf"); unicode-range: U+E000-F8FF, U+F0000-F1AF0; }
-      @font-face { font-family: "Symbols Nerd Font Mono"; src: url("build/sources/nerd-fonts/SymbolsNerdFontMono-Regular.ttf"); unicode-range: U+E000-F8FF, U+F0000-F1AF0; }
+      @font-face { font-family: "Symbols Nerd Font"; src: url("build/sources/fdca3682534f6f65/SymbolsNerdFont-Regular.ttf"); unicode-range: U+E000-F8FF, U+F0000-F1AF0; }
+      @font-face { font-family: "Symbols Nerd Font Mono"; src: url("build/sources/fdca3682534f6f65/SymbolsNerdFontMono-Regular.ttf"); unicode-range: U+E000-F8FF, U+F0000-F1AF0; }
 
       body {
         margin: 0;
@@ -48,6 +48,10 @@
         font-size: 48px;
         line-height: 1.0;
         mix-blend-mode: multiply;
+        /* The blue fonts are static, drawn at the default optical size (Inter's Text design).
+           Without this, browsers would draw the red variable Inter at the optical size of the
+           font size (its Display design at 48px), and the two could never match. */
+        font-optical-sizing: none;
       }
       .stack span.a {
         color: #ff0000;

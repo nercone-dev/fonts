@@ -1,24 +1,10 @@
 mod common;
 
-use nercone_fonts::metrics::{advertised_bounds, Metrics};
-use nercone_fonts::models::{Family, License, Slope, Style, Typeface, Weight};
-use nercone_fonts::prepare::Component;
+use nercone_fonts::compose::metrics::{advertised_bounds, Metrics};
+use nercone_fonts::spec::style::{Slope, Style, Weight};
+use nercone_fonts::compose::component::Component;
 
-use common::{build_font, Specimen};
-
-pub fn family() -> Family {
-    Family {
-        name: "Test".to_string(),
-        filename: "Test".to_string(),
-        license: License { name: "Test License", url: "https://example.com/", filepath: "licenses/OFL.txt", filename: "LICENSE" },
-        latin: Typeface { name: "Test".to_string(), sources: Vec::new(), prefix: String::new() },
-        cjk: Vec::new(),
-        symbols: None,
-        typeface: "Sans".to_string(),
-        region: "CJK".to_string(),
-        monospace: false,
-    }
-}
+use common::{build_font, family, Specimen};
 
 pub fn components(selection: u16) -> (Component, Component) {
     let mut specimen = Specimen::new();
@@ -43,7 +29,7 @@ pub fn style() -> Style {
 fn test_typo_metrics_flag_preserved_when_base_sets_it() {
     let (mut base, _addon) = components(0x40 | 0x80);
     let metrics = Metrics::of(&base, false);
-    metrics.apply(&mut base.font, &family(), &style(), 1.0, None);
+    metrics.apply(&mut base.font, &family(), &style(), None);
 
     let os2 = base.font.read::<read_fonts::tables::os2::Os2>().expect("missing OS/2");
     assert!(os2.fs_selection().bits() & 0x0080 != 0);
@@ -53,7 +39,7 @@ fn test_typo_metrics_flag_preserved_when_base_sets_it() {
 fn test_typo_metrics_flag_omitted_when_base_lacks_it() {
     let (mut base, _addon) = components(0x40);
     let metrics = Metrics::of(&base, false);
-    metrics.apply(&mut base.font, &family(), &style(), 1.0, None);
+    metrics.apply(&mut base.font, &family(), &style(), None);
 
     let os2 = base.font.read::<read_fonts::tables::os2::Os2>().expect("missing OS/2");
     assert!(os2.fs_selection().bits() & 0x0080 == 0);
@@ -63,7 +49,7 @@ fn test_typo_metrics_flag_omitted_when_base_lacks_it() {
 fn test_line_metrics_follow_base() {
     let (mut base, _addon) = components(0x40);
     let metrics = Metrics::of(&base, false);
-    metrics.apply(&mut base.font, &family(), &style(), 1.0, None);
+    metrics.apply(&mut base.font, &family(), &style(), None);
 
     let hhea = base.font.read::<read_fonts::tables::hhea::Hhea>().expect("missing hhea");
     assert_eq!(hhea.ascender().to_i16(), 980);
@@ -94,7 +80,7 @@ fn test_window_metrics_follow_base() {
 fn test_every_line_height_convention_agrees_with_base() {
     let (mut base, _addon) = components(0x40 | 0x80);
     let metrics = Metrics::of(&base, false);
-    metrics.apply(&mut base.font, &family(), &style(), 1.0, None);
+    metrics.apply(&mut base.font, &family(), &style(), None);
 
     let hhea = base.font.read::<read_fonts::tables::hhea::Hhea>().expect("missing hhea");
     let os2 = base.font.read::<read_fonts::tables::os2::Os2>().expect("missing OS/2");
