@@ -1,7 +1,7 @@
 name: Test
 
 # Formatting is left out (the sources are not formatted with cargo fmt); clippy, the tests,
-# rustdoc, OSV-Scanner and cargo-deny run through nercone-dev/workflows. Runs on pushes to
+# rustdoc, OSV-Scanner, cargo-deny and CodeQL run through nercone-dev/workflows. Runs on pushes to
 # main and on pull requests, and is called from release.yml with profile: release, so the
 # release runs the same checks. See .docs/ci.md.
 
@@ -29,6 +29,10 @@ concurrency:
 jobs:
   test:
     name: Test
+    # security-events: write is for test-codeql, which uploads to code scanning.
+    permissions:
+      contents: read
+      security-events: write
     uses: nercone-dev/workflows/.github/workflows/test.yml@main
     with:
       platforms: linux-x86_64 macos-aarch64
@@ -42,3 +46,9 @@ jobs:
       test-osv: true
       # Advisories, licenses, bans and sources, as deny.toml sets them.
       test-deny: true
+      # Instead of GitHub's default setup, which has to be off while this runs: the same
+      # languages it analyzed, run with the rest of the tests. vendor/harfbuzz is not ours.
+      test-codeql: true
+      codeql-languages: actions,rust
+      codeql-paths-ignore: |
+        vendor
