@@ -4,11 +4,11 @@
 
 ## test.yml
 
-`main` へのpushとプルリクエストで、共有の `test.yml` を呼び出します。
+`main` へのpushとプルリクエストで、共有の `build.yml` でワークスペースとテスト、ドキュメントを1回だけビルドし、その結果に対して共有の `test.yml` を実行します。`release.yml` から呼び出されたときは、`release.yml` のビルドを使うため `build` は動きません(`prebuilt`)。
 
-- `test-rust`: `cargo clippy` と `cargo test`(linux-x86_64、macos-aarch64)。`--locked` で実行するため、`Cargo.lock` をコミットしています(以前は `.gitignore` に入っていました)。
+- `test-rust`: `cargo clippy` と `cargo test`(x86_64-linux、aarch64-macos)。`--locked` で実行するため、`Cargo.lock` をコミットしています(以前は `.gitignore` に入っていました)。
 - `rust-fmt: false`: ソースが `cargo fmt` の書式ではないため(表のように桁を揃えた箇所が多い)。
-- `test-rustdoc`、`test-osv`、`test-deny`(設定は `deny.toml`)。
+- `build-rust-docs`(警告をエラーにする `cargo doc`)、`test-osv`、`test-rust-deny`(設定は `deny.toml`)。
 - `test-codeql`: `actions` と `rust` を解析します(以前のGitHubのデフォルトセットアップと同じ言語)。`vendor`(HarfBuzz)は自分たちのコードではないので除外しています。共有ワークフローの結果は、デフォルトセットアップが有効な間はGitHubに受け付けられないため、デフォルトセットアップは無効にしています(Settings → Advanced Security → Code scanning)。テストと同じ場所で動かすことで、除外するパスなどの設定をリポジトリで管理できます。
 - `submodules: true`: HarfBuzzをサブモジュールから取得するため。
 
@@ -16,12 +16,12 @@
 
 `vX.Y.Z` のタグのpush、またはリリースの公開で動きます。
 
-1. `plan`: 共有の `actions/release` で、このrunが処理すべきか(同じリリースの別のrunがないか、プレリリースでないか)と、バージョンを決めます。
+1. `build`: 共有の `build.yml` です。同じリリースを別のrunが処理する場合とプレリリースの場合は、何もビルドせず `skip` を `true` にし、以降のジョブも動きません。それ以外では、`Cargo.toml` にタグのバージョンを書き(コミットはしません)、releaseプロファイルのテストと、`nercone-fonts`(artifact `rust-x86_64-linux`)をビルドします。
 2. `test`: `test.yml` をreleaseプロファイルで実行します。
-3. `compile`: `nercone-fonts` を1回だけビルドし、`nercone-fonts list` からファミリーとコレクションの一覧を作ります。一覧をワークフローに書かず、プリセットだけを正とするためです。
+3. `list`: `nercone-fonts list` からファミリーとコレクションの一覧を作ります。一覧をワークフローに書かず、プリセットだけを正とするためです。
 4. `family`(ファミリーごとのmatrix): `nercone-fonts --font-version X.Y.Z all FAMILY --jobs 1` で作成し、`fonts-FAMILY` という名前のartifactにします。CJKのファミリーは1つで約6GBのメモリを使うため、1ジョブに1ファミリーです。
-5. `collection`: ファミリーのアーカイブを展開して1つにまとめ直します。各ファミリーのフォントファイルをartifactに上げてから `nercone-fonts package` する方法(以前の方法)は、共有の `package` ジョブがrunのartifactをすべてダウンロードするため、数GBの不要な転送になるので採用しませんでした。
-6. `release`: 共有の `release.yml` で、`Cargo.toml` にバージョンを書いてコミットし、`fonts-*/*.tar.xz` と `SHA256SUMS` をリリースに添付します。
+5. `collection`: ファミリーのアーカイブを展開して1つにまとめ直します。各ファミリーのフォントファイルをartifactに上げてから `nercone-fonts package` する方法(以前の方法)は、数GBの不要な転送になるので採用しませんでした。
+6. `release`: 共有の `release.yml` で、バージョンをコミットしてタグをそのコミットへ移し、`fonts-*/*.tar.xz` と `SHA256SUMS` をリリースに添付します。自前のジョブのartifactを添付するには、共有の `actions/upload` でアップロードし、`package-artifacts` で指定する必要があります。
 
 タグは共有ワークフローの規則により `vMAJOR.MINOR.PATCH` の形式でなければなりません(以前の `v5.1` のような形式は受け付けられません)。
 

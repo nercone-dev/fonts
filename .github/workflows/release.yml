@@ -1,9 +1,9 @@
 name: Release
 
-# Runs for a vX.Y.Z tag that is pushed or a release that is published: the tests of
+# Runs for a vX.Y.Z tag that is pushed or a release that is published: the Build and the tests of
 # test.yml in the release profile, then every family of presets/nercone.toml is composed
 # and archived, the collections are archived from those, and nercone-dev/workflows'
-# release writes the version into Cargo.toml and attaches the archives to the release.
+# release commits the version of Cargo.toml and attaches the archives to the release.
 # See .docs/ci.md.
 
 on:
@@ -19,26 +19,31 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.release.tag_name || github.ref_name }}
   cancel-in-progress: false
 
-env:
-  CARGO_TERM_COLOR: always
-
 jobs:
-  # Before the tests: a run that another run handles (the push of a tag whose release is
-  # published) or a prerelease skips the tests and the release.
-  plan:
-    name: Plan
-    runs-on: ubuntu-latest
-    outputs:
-      skip: ${{ steps.release.outputs.skip }}
-      version: ${{ steps.release.outputs.version }}
-    steps:
-      - id: release
-        uses: nercone-dev/workflows/actions/release@main
+  # Everything this run tests and releases, with the version of the tag written into it
+  # (nercone-dev/workflows, docs/build.md). Its output skip is "true" when another run handles
+  # the release (the push of a tag whose release is published), or it is a prerelease.
+  build:
+    name: Build
+    uses: nercone-dev/workflows/.github/workflows/build.yml@main
+    with:
+      version-files: Cargo.toml
+      platforms: x86_64-linux aarch64-macos
+      # HarfBuzz, which the subsetter is compiled from, is the submodule vendor/harfbuzz.
+      submodules: "true"
+      build-rust: true
+      # The tests run in the profile that is released.
+      rust-profile: release
+      # The program the jobs below run.
+      release-platforms: x86_64-linux
+      rust-build-args: --release
+      rust-artifacts: target/release/nercone-fonts
+      build-rust-docs: true
 
   test:
     name: Test
-    needs: plan
-    if: needs.plan.outputs.skip != 'true'
+    needs: build
+    if: needs.build.outputs.skip != 'true'
     # What test.yml's test job asks for (security-events: write is for CodeQL).
     permissions:
       contents: read
@@ -47,10 +52,9 @@ jobs:
     with:
       profile: release
 
-  # The program, built once, and the families and collections of the preset, which the
-  # jobs below are made of.
-  compile:
-    name: Compile
+  # The families and collections of the preset, which the jobs below are made of.
+  list:
+    name: List
     needs: test
     runs-on: ubuntu-latest
     outputs:
@@ -62,55 +66,54 @@ jobs:
           # A tag by name: the release workflow moves the tag onto its version commit, and
           # checkout fails on a tag that has moved since the run started.
           ref: ${{ startsWith(github.ref, 'refs/tags/') && github.ref || '' }}
-          submodules: true
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - name: Build
-        run: cargo build --release --locked
+      # The program the Build made, in rust-x86_64-linux/ (an artifact loses the mode).
+      - uses: actions/download-artifact@v8
+        with:
+          name: rust-x86_64-linux
+      - run: chmod +x rust-x86_64-linux/nercone-fonts
       - id: list
         name: List the families and collections
         run: |
           set -euo pipefail
-          ./target/release/nercone-fonts list > list.tsv
+          ./rust-x86_64-linux/nercone-fonts list > list.tsv
           echo "families=$(awk -F '\t' '$1 == "family" { print $2 }' list.tsv | jq -Rnc '[inputs]')" >> "$GITHUB_OUTPUT"
           echo "collections=$(awk -F '\t' '$1 == "collection" { print $2 }' list.tsv | jq -Rnc '[inputs]')" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: program
-          path: target/release/nercone-fonts
-          retention-days: 1
 
   family:
     name: ${{ matrix.family }}
-    needs: [plan, compile]
+    needs: [build, list]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: true
       matrix:
-        family: ${{ fromJSON(needs.compile.outputs.families) }}
+        family: ${{ fromJSON(needs.list.outputs.families) }}
     steps:
       - uses: actions/checkout@v7
         with:
+          # A tag by name: the release workflow moves the tag onto its version commit, and
+          # checkout fails on a tag that has moved since the run started.
           ref: ${{ startsWith(github.ref, 'refs/tags/') && github.ref || '' }}
           persist-credentials: false
+      # The program the Build made, in rust-x86_64-linux/ (an artifact loses the mode).
       - uses: actions/download-artifact@v8
         with:
-          name: program
+          name: rust-x86_64-linux
+      - run: chmod +x rust-x86_64-linux/nercone-fonts
       - name: Download, compose and archive
         env:
           FAMILY: ${{ matrix.family }}
-          VERSION: ${{ needs.plan.outputs.version }}
+          VERSION: ${{ needs.build.outputs.version }}
         run: |
           set -euo pipefail
-          chmod +x nercone-fonts
-          ./nercone-fonts --font-version "$VERSION" all "$FAMILY" --jobs 1
+          ./rust-x86_64-linux/nercone-fonts --font-version "$VERSION" all "$FAMILY" --jobs 1
+          mkdir upload
+          mv "dist/$FAMILY.tar.xz" upload/
       # The release workflow attaches every fonts-*/*.tar.xz of the run.
-      - uses: actions/upload-artifact@v7
+      - uses: nercone-dev/workflows/actions/upload@main
         with:
           name: fonts-${{ matrix.family }}
-          path: dist/${{ matrix.family }}.tar.xz
-          if-no-files-found: error
+          path: upload
           retention-days: 1
           # Already compressed with xz.
           compression-level: 0
@@ -119,20 +122,24 @@ jobs:
   # of a collection has the same license, and their files never share a name.
   collection:
     name: ${{ matrix.collection }}
-    needs: [compile, family]
+    needs: [list, family]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: true
       matrix:
-        collection: ${{ fromJSON(needs.compile.outputs.collections) }}
+        collection: ${{ fromJSON(needs.list.outputs.collections) }}
     steps:
       - uses: actions/checkout@v7
         with:
+          # A tag by name: the release workflow moves the tag onto its version commit, and
+          # checkout fails on a tag that has moved since the run started.
           ref: ${{ startsWith(github.ref, 'refs/tags/') && github.ref || '' }}
           persist-credentials: false
+      # The program the Build made, in rust-x86_64-linux/ (an artifact loses the mode).
       - uses: actions/download-artifact@v8
         with:
-          name: program
+          name: rust-x86_64-linux
+      - run: chmod +x rust-x86_64-linux/nercone-fonts
       - uses: actions/download-artifact@v8
         with:
           pattern: fonts-*
@@ -143,21 +150,19 @@ jobs:
           COLLECTION: ${{ matrix.collection }}
         run: |
           set -euo pipefail
-          chmod +x nercone-fonts
-          members=$(./nercone-fonts list | awk -F '\t' -v name="$COLLECTION" '$1 == "collection" && $2 == name { print $3 }')
+          members=$(./rust-x86_64-linux/nercone-fonts list | awk -F '\t' -v name="$COLLECTION" '$1 == "collection" && $2 == name { print $3 }')
           [ -n "$members" ] || { echo "::error::$COLLECTION has no families"; exit 1; }
-          mkdir -p "merge/$COLLECTION" dist
+          mkdir -p "merge/$COLLECTION" upload
           for family in $members; do
-            tar -xJf "families/$family.tar.xz" -C merge
+            tar -xJf "families/fonts-$family/$family.tar.xz" -C merge
             cp -R "merge/$family/." "merge/$COLLECTION/"
             rm -r "merge/$family"
           done
-          tar -C merge -cJf "dist/$COLLECTION.tar.xz" "$COLLECTION"
-      - uses: actions/upload-artifact@v7
+          tar -C merge -cJf "upload/$COLLECTION.tar.xz" "$COLLECTION"
+      - uses: nercone-dev/workflows/actions/upload@main
         with:
           name: fonts-${{ matrix.collection }}
-          path: dist/${{ matrix.collection }}.tar.xz
-          if-no-files-found: error
+          path: upload
           retention-days: 1
           compression-level: 0
 
@@ -168,9 +173,7 @@ jobs:
       contents: write
     uses: nercone-dev/workflows/.github/workflows/release.yml@main
     with:
-      platforms: linux-x86_64
-      submodules: "true"
       version: true
-      version-files: Cargo.toml
       package: true
+      package-artifacts: fonts-*
       release-files: fonts-*/*.tar.xz
