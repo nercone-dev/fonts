@@ -19,7 +19,7 @@ path = "src/lib.rs"
 read-fonts = "0.47"
 write-fonts = "0.56"
 skrifa = "0.50"
-fontdrasil = "2"
+fontdrasil = "3"
 kurbo = "0.13"
 clap = { version = "4", features = ["derive"] }
 rayon = "1"
