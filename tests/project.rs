@@ -37,9 +37,7 @@ files = [{{ url = "https://example.com/Remote.zip", sha256 = "{SHA}", member = "
 }
 
 pub fn parse(text: &str) -> Result<Project, String> {
-    ProjectFile::parse(text)
-        .and_then(|file| Project::resolve(file, Path::new("/project"), Path::new("/cache")))
-        .map_err(|error| error.message)
+    ProjectFile::parse(text).and_then(|file| Project::resolve(file, Path::new("/project"), Path::new("/cache"))).map_err(|error| error.message)
 }
 
 pub fn refused(text: &str, wanted: &str) {
@@ -153,9 +151,22 @@ fn test_typeface_files_are_checked() {
     refused(&typeface("{ path = \"a.ttf\" }, { path = \"b.ttf\", weight = \"Bold\" }"), "mixes variable and static");
     refused(&typeface("{ path = \"a.ttf\", weight = \"Bold\" }, { path = \"b.ttf\", weight = \"Bold\" }"), "two files");
     refused(&typeface("{ path = \"a.ttf\" }]\nfeatures = [\"kerning\""), "four-character");
-    refused(&typeface("{ url = \"https://example.com/a.zip\", sha256 = \"0000000000000000000000000000000000000000000000000000000000000000\", member = \"../a.ttf\" }"), "inside the archive");
-    refused(&typeface("{ url = \"https://example.com/a.zip\", sha256 = \"0000000000000000000000000000000000000000000000000000000000000000\", member = \"/a.ttf\" }"), "inside the archive");
-    refused(&typeface("{ url = \"https://example.com/fonts/\", sha256 = \"0000000000000000000000000000000000000000000000000000000000000000\" }"), "inside the archive");
+    refused(
+        &typeface(
+            "{ url = \"https://example.com/a.zip\", sha256 = \"0000000000000000000000000000000000000000000000000000000000000000\", member = \"../a.ttf\" }",
+        ),
+        "inside the archive",
+    );
+    refused(
+        &typeface(
+            "{ url = \"https://example.com/a.zip\", sha256 = \"0000000000000000000000000000000000000000000000000000000000000000\", member = \"/a.ttf\" }",
+        ),
+        "inside the archive",
+    );
+    refused(
+        &typeface("{ url = \"https://example.com/fonts/\", sha256 = \"0000000000000000000000000000000000000000000000000000000000000000\" }"),
+        "inside the archive",
+    );
 }
 
 #[test]

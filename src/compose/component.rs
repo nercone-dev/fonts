@@ -1,19 +1,19 @@
 use std::collections::BTreeSet;
 
+use read_fonts::tables::glyf::CurvePoint;
 use read_fonts::{FontRead, FontRef, TableProvider};
 use write_fonts::from_obj::FromTableRef;
-use read_fonts::tables::glyf::CurvePoint;
 use write_fonts::tables::glyf::{Anchor, Glyph, SimpleGlyph};
 use write_fonts::tables::gvar::{GlyphDelta, GlyphDeltas, GlyphVariations, Gvar, Tent};
 use write_fonts::types::{F2Dot14, GlyphId, Tag};
 
-use crate::variation::space::{Axis, Mapping, Space};
+use crate::compose::scale::Scaler;
+use crate::compose::symbols::{Cell, Symbols};
 use crate::sfnt::font::{tags, Extent, Font, Metric};
 use crate::sfnt::harfbuzz;
 use crate::sfnt::layout::{Lists, WIDE};
 use crate::sfnt::ranges::Private;
-use crate::compose::scale::Scaler;
-use crate::compose::symbols::{Cell, Symbols};
+use crate::variation::space::{Axis, Mapping, Space};
 
 pub fn features(extra: &[&str], without: &[&str]) -> Vec<String> {
     let mut found: BTreeSet<&str> = Features::default.iter().copied().collect();
@@ -41,11 +41,10 @@ impl Features {
 
     /// The features HarfBuzz's subsetter keeps by default.
     pub const default: [&'static str; 67] = [
-        "BUZZ", "Buzz", "HARF", "Harf", "abvf", "abvm", "abvs", "akhn", "blwf", "blwm", "blws", "calt", "ccmp", "cfar", "chws", "cjct",
-        "clig", "cswh", "curs", "dist", "dnom", "fin2", "fin3", "fina", "frac", "half", "haln", "halt", "init", "isol", "jalt", "kern",
-        "liga", "ljmo", "locl", "ltra", "ltrm", "mark", "med2", "medi", "mkmk", "mset", "nukt", "numr", "pref", "pres", "pstf", "psts",
-        "rand", "rclt", "rkrf", "rlig", "rphf", "rtla", "rtlm", "rvrn", "stch", "tjmo", "valt", "vatu", "vchw", "vert", "vhal", "vjmo",
-        "vkrn", "vpal", "vrt2",
+        "BUZZ", "Buzz", "HARF", "Harf", "abvf", "abvm", "abvs", "akhn", "blwf", "blwm", "blws", "calt", "ccmp", "cfar", "chws", "cjct", "clig", "cswh", "curs",
+        "dist", "dnom", "fin2", "fin3", "fina", "frac", "half", "haln", "halt", "init", "isol", "jalt", "kern", "liga", "ljmo", "locl", "ltra", "ltrm", "mark",
+        "med2", "medi", "mkmk", "mset", "nukt", "numr", "pref", "pres", "pstf", "psts", "rand", "rclt", "rkrf", "rlig", "rphf", "rtla", "rtlm", "rvrn", "stch",
+        "tjmo", "valt", "vatu", "vchw", "vert", "vhal", "vjmo", "vkrn", "vpal", "vrt2",
     ];
 
     pub const proportional: [&'static str; 11] = ["kern", "vkrn", "palt", "halt", "vpal", "vhal", "pwid", "twid", "qwid", "chws", "vchw"];
@@ -82,10 +81,7 @@ impl Features {
         }
 
         let chosen = if Features::complete(&chosen) { Features::fallback() } else { chosen };
-        chosen
-            .into_iter()
-            .filter(|tag| !Features::proportional.contains(&tag.as_str()) && !Features::ligating.contains(&tag.as_str()))
-            .collect()
+        chosen.into_iter().filter(|tag| !Features::proportional.contains(&tag.as_str()) && !Features::ligating.contains(&tag.as_str())).collect()
     }
 }
 
@@ -95,7 +91,8 @@ pub struct Tables;
 impl Tables {
     pub const defaults: [&'static str; 12] = ["DSIG", "EBDT", "EBLC", "EBSC", "Feat", "Glat", "Gloc", "JSTF", "LTSH", "PCLT", "Silf", "Sill"];
 
-    pub const apple: [&'static str; 16] = ["morx", "mort", "feat", "prop", "kerx", "kern", "ankr", "bsln", "lcar", "opbd", "trak", "just", "Zapf", "acnt", "fdsc", "fmtx"];
+    pub const apple: [&'static str; 16] =
+        ["morx", "mort", "feat", "prop", "kerx", "kern", "ankr", "bsln", "lcar", "opbd", "trak", "just", "Zapf", "acnt", "fdsc", "fmtx"];
 
     pub const private: [&'static str; 13] = ["DSIG", "PfEd", "FFTM", "TeX ", "Silf", "Glat", "Gloc", "Feat", "Sill", "gasp", "MVAR", "STAT", "cvar"];
 
@@ -117,12 +114,7 @@ pub struct Component {
 impl Component {
     pub fn new(font: Font, name: &str, codepoints: Option<BTreeSet<u32>>, features: Option<Vec<String>>) -> Component {
         let codepoints = codepoints.unwrap_or_else(|| font.cmap().keys().copied().collect());
-        Component {
-            font,
-            name: name.to_string(),
-            codepoints,
-            features: features.unwrap_or_else(Features::base),
-        }
+        Component { font, name: name.to_string(), codepoints, features: features.unwrap_or_else(Features::base) }
     }
 
     pub fn load(data: &[u8], name: &str, features: Option<Vec<String>>) -> Component {
@@ -151,9 +143,8 @@ impl Component {
             scaler.profile(&mut self.font);
             scaler.post(&mut self.font);
 
-            let mut head: write_fonts::tables::head::Head = write_fonts::from_obj::ToOwnedTable::to_owned_table(
-                &self.font.read::<read_fonts::tables::head::Head>().expect("missing head"),
-            );
+            let mut head: write_fonts::tables::head::Head =
+                write_fonts::from_obj::ToOwnedTable::to_owned_table(&self.font.read::<read_fonts::tables::head::Head>().expect("missing head"));
             head.units_per_em = upem;
             self.font.put(tags::HEAD, &head);
         } else {
@@ -183,13 +174,7 @@ impl Component {
 
         // The variation selectors of the characters kept keep their sequences (cmap format
         // 14) and the variant glyphs those reach.
-        let selectors: BTreeSet<u32> = self
-            .font
-            .sequences()
-            .keys()
-            .filter(|(base, _)| self.codepoints.contains(base))
-            .map(|(_, selector)| *selector)
-            .collect();
+        let selectors: BTreeSet<u32> = self.font.sequences().keys().filter(|(base, _)| self.codepoints.contains(base)).map(|(_, selector)| *selector).collect();
         input.unicodes(self.codepoints.iter().chain(selectors.iter()).copied());
         if Features::complete(&self.features) {
             input.all_layout_features();
@@ -331,7 +316,9 @@ impl Component {
         input.all_glyphs();
         input.all_layout_features();
         input.all_layout_scripts();
-        input.flags(harfbuzz::FLAGS_NOTDEF_OUTLINE | harfbuzz::FLAGS_GLYPH_NAMES | harfbuzz::FLAGS_NO_PRUNE_UNICODE_RANGES | harfbuzz::FLAGS_PASSTHROUGH_UNRECOGNIZED);
+        input.flags(
+            harfbuzz::FLAGS_NOTDEF_OUTLINE | harfbuzz::FLAGS_GLYPH_NAMES | harfbuzz::FLAGS_NO_PRUNE_UNICODE_RANGES | harfbuzz::FLAGS_PASSTHROUGH_UNRECOGNIZED,
+        );
 
         let mut wanted = false;
         for (tag, minimum, default, maximum) in &entries {
@@ -363,9 +350,8 @@ impl Component {
             Scaler::new(target as f64 / current as f64).apply(&mut self.font);
         }
 
-        let mut head: write_fonts::tables::head::Head = write_fonts::from_obj::ToOwnedTable::to_owned_table(
-            &self.font.read::<read_fonts::tables::head::Head>().expect("missing head"),
-        );
+        let mut head: write_fonts::tables::head::Head =
+            write_fonts::from_obj::ToOwnedTable::to_owned_table(&self.font.read::<read_fonts::tables::head::Head>().expect("missing head"));
         head.units_per_em = upem;
         self.font.put(tags::HEAD, &head);
     }
@@ -420,7 +406,8 @@ impl Component {
                 Glyph::Simple(simple) => {
                     if shifts[index] != 0 {
                         for contour in simple.contours.iter_mut() {
-                            let moved: Vec<CurvePoint> = contour.iter().map(|point| CurvePoint::new((point.x as i32 + shifts[index]) as i16, point.y, point.on_curve)).collect();
+                            let moved: Vec<CurvePoint> =
+                                contour.iter().map(|point| CurvePoint::new((point.x as i32 + shifts[index]) as i16, point.y, point.on_curve)).collect();
                             *contour = moved.into();
                         }
                         simple.bbox.x_min = (simple.bbox.x_min as i32 + shifts[index]) as i16;

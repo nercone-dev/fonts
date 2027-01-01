@@ -18,8 +18,7 @@ pub fn cubic_farthest_fit_inside(p0: Vec2, p1: Vec2, p2: Vec2, p3: Vec2, toleran
         return false;
     }
     let deriv3 = (p3 + p2 - p1 - p0) * 0.125;
-    cubic_farthest_fit_inside(p0, (p0 + p1) * 0.5, mid - deriv3, mid, tolerance)
-        && cubic_farthest_fit_inside(mid, mid + deriv3, (p2 + p3) * 0.5, p3, tolerance)
+    cubic_farthest_fit_inside(p0, (p0 + p1) * 0.5, mid - deriv3, mid, tolerance) && cubic_farthest_fit_inside(mid, mid + deriv3, (p2 + p3) * 0.5, p3, tolerance)
 }
 
 pub fn elevate_quadratic(p0: Vec2, p1: Vec2, p2: Vec2) -> [Vec2; 4] {
@@ -138,8 +137,7 @@ impl Solution {
 pub fn spline_to_curves(q: &[Vec2], costs: &[usize], tolerance: f64, all_cubic: bool) -> Vec<Vec<Vec2>> {
     assert!(q.len() >= 3, "quadratic spline requires at least 3 points");
 
-    let elevated_quadratics: Vec<[Vec2; 4]> =
-        (0..q.len() - 2).step_by(2).map(|i| elevate_quadratic(q[i], q[i + 1], q[i + 2])).collect();
+    let elevated_quadratics: Vec<[Vec2; 4]> = (0..q.len() - 2).step_by(2).map(|i| elevate_quadratic(q[i], q[i + 1], q[i + 2])).collect();
 
     let mut forced = vec![false; elevated_quadratics.len()];
     for i in 1..elevated_quadratics.len() {
@@ -192,13 +190,7 @@ pub fn spline_to_curves(q: &[Vec2], costs: &[usize], tolerance: f64, all_cubic: 
 
             for (k, reconst) in reconstructed.iter().enumerate() {
                 let orig = &elevated_quadratics[j + k];
-                if !cubic_farthest_fit_inside(
-                    reconst[0] - orig[0],
-                    reconst[1] - orig[1],
-                    reconst[2] - orig[2],
-                    reconst[3] - orig[3],
-                    tolerance,
-                ) {
+                if !cubic_farthest_fit_inside(reconst[0] - orig[0], reconst[1] - orig[1], reconst[2] - orig[2], reconst[3] - orig[3], tolerance) {
                     error = tolerance + 1.0;
                     break;
                 }
@@ -257,8 +249,7 @@ pub fn quadratics_to_curves(quads: &[Vec<(f64, f64)>], max_error: f64, all_cubic
         assert!(spline.len() >= 3, "quadratic splines must contain at least 3 points");
     }
 
-    let splines: Vec<Vec<Vec2>> =
-        quads.iter().map(|spline| spline.iter().map(|(x, y)| Vec2::new(*x, *y)).collect()).collect();
+    let splines: Vec<Vec<Vec2>> = quads.iter().map(|spline| spline.iter().map(|(x, y)| Vec2::new(*x, *y)).collect()).collect();
 
     let mut q = vec![splines[0][0]];
     let mut costs = vec![1];
@@ -288,15 +279,7 @@ mod tests {
     #[test]
     fn single_quadratic_elevates_exactly() {
         let curves = quadratics_to_curves(&[vec![(0.0, 0.0), (50.0, 100.0), (100.0, 0.0)]], 0.1, true);
-        assert_eq!(
-            curves,
-            vec![vec![
-                (0.0, 0.0),
-                (33.33333333333333, 66.66666666666666),
-                (66.66666666666666, 66.66666666666666),
-                (100.0, 0.0),
-            ]]
-        );
+        assert_eq!(curves, vec![vec![(0.0, 0.0), (33.33333333333333, 66.66666666666666), (66.66666666666666, 66.66666666666666), (100.0, 0.0),]]);
     }
 
     #[test]

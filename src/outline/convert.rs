@@ -2,12 +2,12 @@ use read_fonts::tables::glyf::{Anchor, CompositeGlyph, Glyf, Glyph as Outline, S
 use read_fonts::types::GlyphId;
 use read_fonts::TableProvider;
 
-use crate::outline::cff::{self, Glyph, Information};
-use crate::sfnt::font::{tags, Font, Metric};
 use crate::compose::naming::Names;
+use crate::outline::cff::{self, Glyph, Information};
+use crate::outline::qu2cu;
+use crate::sfnt::font::{tags, Font, Metric};
 use crate::spec::family::Family;
 use crate::spec::style::Style;
-use crate::outline::qu2cu;
 
 #[allow(non_upper_case_globals)]
 pub const error: f64 = 1.0 / 2000.0;
@@ -73,15 +73,7 @@ pub struct Converter {
 
 impl Converter {
     pub fn new(tolerance: f64) -> Converter {
-        Converter {
-            elements: Vec::new(),
-            tolerance,
-            current: (0.0, 0.0),
-            rounded: (0, 0),
-            pending: Vec::new(),
-            moved: None,
-            chain: Chain::Broken,
-        }
+        Converter { elements: Vec::new(), tolerance, current: (0.0, 0.0), rounded: (0, 0), pending: Vec::new(), moved: None, chain: Chain::Broken }
     }
 
     pub fn round(point: (f64, f64)) -> (i32, i32) {
@@ -115,7 +107,13 @@ impl Converter {
             self.chain = Chain::Broken;
             return;
         }
-        let category = if delta.0 == 0 { Chain::Vertical } else if delta.1 == 0 { Chain::Horizontal } else { Chain::Broken };
+        let category = if delta.0 == 0 {
+            Chain::Vertical
+        } else if delta.1 == 0 {
+            Chain::Horizontal
+        } else {
+            Chain::Broken
+        };
         self.rounded = rounded;
         if category != Chain::Broken && category == self.chain {
             let last = self.elements.len() - 1;
@@ -285,10 +283,7 @@ impl Outlines {
     pub fn compact(font: &mut Font, family: &Family, style: &Style) {
         let data = font.data();
         let reference = read_fonts::FontRef::new(&data).expect("failed to parse font");
-        let drawer = Drawer {
-            glyf: reference.glyf().expect("missing glyf"),
-            loca: reference.loca(None).expect("missing loca"),
-        };
+        let drawer = Drawer { glyf: reference.glyf().expect("missing glyf"), loca: reference.loca(None).expect("missing loca") };
         let metrics = font.metrics(tags::HHEA, tags::HMTX);
         let tolerance = font.upem() as f64 * error;
 

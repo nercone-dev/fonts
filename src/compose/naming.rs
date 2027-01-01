@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
 
 use write_fonts::tables::fvar::InstanceRecord;
-use write_fonts::OffsetMarker;
 use write_fonts::tables::name::{Name, NameRecord};
 use write_fonts::tables::stat::{AxisRecord, AxisValue, AxisValueFormat1, AxisValueFormat3, AxisValueTableFlags, Stat};
 use write_fonts::types::{Fixed, NameId, Tag};
+use write_fonts::OffsetMarker;
 
 use crate::sfnt::font::{tags, Font};
 use crate::spec::family::Family;
@@ -155,26 +155,15 @@ impl<'a> Names<'a> {
     }
 
     pub fn add(table: &mut Name, value: &str) -> NameId {
-        let next = table
-            .name_record
-            .iter()
-            .map(|record| record.name_id.to_u16())
-            .max()
-            .unwrap_or(0)
-            .max(255)
-            + 1;
+        let next = table.name_record.iter().map(|record| record.name_id.to_u16()).max().unwrap_or(0).max(255) + 1;
         table.name_record.push(NameRecord::new(windows.0, windows.1, windows.2, NameId::new(next), OffsetMarker::new(value.to_string())));
         NameId::new(next)
     }
 
     pub fn instances(&self, font: &mut Font, table: &mut Name) {
         let fvar = font.read::<read_fonts::tables::fvar::Fvar>().expect("missing fvar");
-        let entries: Vec<(Tag, f64)> = fvar
-            .axes()
-            .expect("failed to parse fvar axes")
-            .iter()
-            .map(|entry| (entry.axis_tag(), entry.default_value().to_f64()))
-            .collect();
+        let entries: Vec<(Tag, f64)> =
+            fvar.axes().expect("failed to parse fvar axes").iter().map(|entry| (entry.axis_tag(), entry.default_value().to_f64())).collect();
 
         let mut owned: write_fonts::tables::fvar::Fvar = write_fonts::from_obj::ToOwnedTable::to_owned_table(&fvar);
         let arrays = &mut owned.axis_instance_arrays;
@@ -190,13 +179,7 @@ impl<'a> Names<'a> {
                 let style = Style { weight: Some(weight), slope: self.style.slope };
                 let coordinates: Vec<Fixed> = entries
                     .iter()
-                    .map(|(tag, default)| {
-                        if *tag == Axis::tag() {
-                            Fixed::from_f64(weight.value() as f64)
-                        } else {
-                            Fixed::from_f64(*default)
-                        }
-                    })
+                    .map(|(tag, default)| if *tag == Axis::tag() { Fixed::from_f64(weight.value() as f64) } else { Fixed::from_f64(*default) })
                     .collect();
 
                 let subfamily = Names::add(table, &style.label());
@@ -205,12 +188,7 @@ impl<'a> Names<'a> {
                     false => Names::add(table, &format!("{}-{}", prefix, weight.name())),
                 };
 
-                arrays.instances.push(InstanceRecord {
-                    subfamily_name_id: subfamily,
-                    flags: 0,
-                    coordinates,
-                    post_script_name_id: Some(postscript),
-                });
+                arrays.instances.push(InstanceRecord { subfamily_name_id: subfamily, flags: 0, coordinates, post_script_name_id: Some(postscript) });
             }
         }
 
@@ -224,10 +202,8 @@ impl<'a> Names<'a> {
         };
         let italic = self.style.italic();
 
-        let mut records = vec![
-            AxisRecord::new(Axis::tag(), Names::add(table, "Weight"), 0),
-            AxisRecord::new(Tag::new(b"ital"), Names::add(table, "Italic"), 1),
-        ];
+        let mut records =
+            vec![AxisRecord::new(Axis::tag(), Names::add(table, "Weight"), 0), AxisRecord::new(Tag::new(b"ital"), Names::add(table, "Italic"), 1)];
 
         let mut values: Vec<AxisValue> = Vec::new();
         for weight in &weights {

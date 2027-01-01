@@ -24,10 +24,12 @@ fn u24_at(data: &[u8], offset: usize) -> u32 {
 /// Every (selector, defaultUVSOffset, nonDefaultUVSOffset) record, read by hand.
 fn records(data: &[u8]) -> Vec<(u32, u32, u32)> {
     let count = u32_at(data, 6) as usize;
-    (0..count).map(|index| {
-        let at = 10 + 11 * index;
-        (u24_at(data, at), u32_at(data, at + 3), u32_at(data, at + 7))
-    }).collect()
+    (0..count)
+        .map(|index| {
+            let at = 10 + 11 * index;
+            (u24_at(data, at), u32_at(data, at + 3), u32_at(data, at + 7))
+        })
+        .collect()
 }
 
 fn lookup(table: &[u8], base: u32, selector: u32) -> Option<MapVariant> {

@@ -30,7 +30,15 @@ impl Packager {
         if families.iter().any(|family| family.license != license) {
             return Err(Error::new(format!("{} mixes families under different licenses", name)));
         }
-        Ok(Packager { name: name.to_string(), families, license, formats: Format::all().to_vec(), source: source.to_path_buf(), directory: directory.to_path_buf(), quiet: false })
+        Ok(Packager {
+            name: name.to_string(),
+            families,
+            license,
+            formats: Format::all().to_vec(),
+            source: source.to_path_buf(),
+            directory: directory.to_path_buf(),
+            quiet: false,
+        })
     }
 
     pub fn note(&self, message: &str) {

@@ -5,10 +5,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use write_fonts::from_obj::ToOwnedTable;
 use write_fonts::types::Tag;
 
-use nercone_fonts::variation::space::Axis;
+use nercone_fonts::compose::naming::{Names, Notice};
 use nercone_fonts::sfnt::font::Font;
 use nercone_fonts::spec::style::{Slope, Style, Weight};
-use nercone_fonts::compose::naming::{Names, Notice};
+use nercone_fonts::variation::space::Axis;
 
 use common::{build_font, family, Specimen};
 
@@ -51,10 +51,7 @@ fn test_axis_names_match_their_tags() {
         labels.insert(entry.axis_tag, value);
     }
 
-    let expected: BTreeMap<Tag, String> = [
-        (Tag::new(b"opsz"), "Optical Size".to_string()),
-        (Tag::new(b"wght"), "Weight".to_string()),
-    ].into_iter().collect();
+    let expected: BTreeMap<Tag, String> = [(Tag::new(b"opsz"), "Optical Size".to_string()), (Tag::new(b"wght"), "Weight".to_string())].into_iter().collect();
     assert_eq!(labels, expected);
 }
 
@@ -86,12 +83,12 @@ fn test_style_attributes_cover_every_axis() {
 #[test]
 fn test_every_face_of_a_family_carries_its_own_names() {
     let expected: [(Style, &str, &str, &str, &str); 6] = [
-        (styled(None, Slope::Upright),                 "Test Variable", "Regular",     "Test Variable",        "Test-Variable"),
-        (styled(None, Slope::Italic),                  "Test Variable", "Italic",      "Test Variable Italic", "Test-VariableItalic"),
-        (styled(Some(Weight::Regular), Slope::Upright), "Test",         "Regular",     "Test",                 "Test-Regular"),
-        (styled(Some(Weight::Regular), Slope::Italic),  "Test",         "Italic",      "Test Italic",          "Test-RegularItalic"),
-        (styled(Some(Weight::Bold), Slope::Upright),    "Test",         "Bold",        "Test Bold",            "Test-Bold"),
-        (styled(Some(Weight::Bold), Slope::Italic),     "Test",         "Bold Italic", "Test Bold Italic",     "Test-BoldItalic"),
+        (styled(None, Slope::Upright), "Test Variable", "Regular", "Test Variable", "Test-Variable"),
+        (styled(None, Slope::Italic), "Test Variable", "Italic", "Test Variable Italic", "Test-VariableItalic"),
+        (styled(Some(Weight::Regular), Slope::Upright), "Test", "Regular", "Test", "Test-Regular"),
+        (styled(Some(Weight::Regular), Slope::Italic), "Test", "Italic", "Test Italic", "Test-RegularItalic"),
+        (styled(Some(Weight::Bold), Slope::Upright), "Test", "Bold", "Test Bold", "Test-Bold"),
+        (styled(Some(Weight::Bold), Slope::Italic), "Test", "Bold Italic", "Test Bold Italic", "Test-BoldItalic"),
     ];
 
     for (style, name, variant, full, postscript) in expected {
@@ -209,9 +206,7 @@ fn test_the_default_instance_takes_the_names_of_the_font() {
         let fvar: write_fonts::tables::fvar::Fvar = font.read::<read_fonts::tables::fvar::Fvar>().expect("missing fvar").to_owned_table();
 
         let coordinates: Vec<write_fonts::types::Fixed> = fvar.axis_instance_arrays.axes.iter().map(|entry| entry.default_value).collect();
-        let instance = fvar.axis_instance_arrays.instances.iter()
-            .find(|instance| instance.coordinates == coordinates)
-            .expect("missing default instance");
+        let instance = fvar.axis_instance_arrays.instances.iter().find(|instance| instance.coordinates == coordinates).expect("missing default instance");
 
         assert_eq!(instance.post_script_name_id.map(|identifier| identifier.to_u16()), Some(Names::POSTSCRIPT), "{:?}", style);
         assert_eq!(read(&font, instance.subfamily_name_id.to_u16()), read(&font, Names::VARIANT), "{:?}", style);

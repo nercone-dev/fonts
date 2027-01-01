@@ -258,7 +258,10 @@ impl Project {
         for style in family.styles() {
             let name = crate::compose::naming::Names::legacy(&family.name, &style);
             if name.len() > family_name_limit {
-                return Err(Error::new(format!("{} has the family name {:?}, longer than the {} characters Windows keeps", family.name, name, family_name_limit)));
+                return Err(Error::new(format!(
+                    "{} has the family name {:?}, longer than the {} characters Windows keeps",
+                    family.name, name, family_name_limit
+                )));
             }
         }
         if family.weights.is_empty() {
@@ -286,7 +289,10 @@ impl Project {
         for collection in &self.collections {
             // The name becomes the archive's file name and its top directory.
             if !Project::safe(&collection.name) {
-                return Err(Error::new(format!("collection name {:?} cannot be a file name (printable ASCII without spaces or []{{}}()<>/\\%, not starting with a dot)", collection.name)));
+                return Err(Error::new(format!(
+                    "collection name {:?} cannot be a file name (printable ASCII without spaces or []{{}}()<>/\\%, not starting with a dot)",
+                    collection.name
+                )));
             }
             // `select` takes a collection before a family, so a family whose filename or name
             // reads the same would never be selected.
@@ -357,4 +363,3 @@ impl Project {
         name.replace(' ', "").eq_ignore_ascii_case(&wanted.replace(' ', ""))
     }
 }
-

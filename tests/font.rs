@@ -3,10 +3,10 @@ mod common;
 use std::collections::BTreeMap;
 
 use read_fonts::tables::cmap::{Cmap, CmapSubtable};
+use read_fonts::tables::glyf::CurvePoint;
 use read_fonts::tables::glyf::Glyf;
 use read_fonts::tables::loca::Loca;
 use read_fonts::{FontData, FontRead, FontRef, TableProvider};
-use read_fonts::tables::glyf::CurvePoint;
 use write_fonts::from_obj::ToOwnedTable;
 use write_fonts::tables::glyf::{Anchor, Bbox, Component, ComponentFlags, CompositeGlyph, Glyph, SimpleGlyph, Transform};
 use write_fonts::tables::maxp::Maxp;
@@ -24,10 +24,7 @@ pub fn simple(contours: &[u16]) -> Vec<u8> {
             .enumerate()
             .map(|(index, points)| {
                 let base = index as i16 * 10;
-                (0..*points)
-                    .map(|point| CurvePoint::new(base + point as i16, base + point as i16 * 2, true))
-                    .collect::<Vec<CurvePoint>>()
-                    .into()
+                (0..*points).map(|point| CurvePoint::new(base + point as i16, base + point as i16 * 2, true)).collect::<Vec<CurvePoint>>().into()
             })
             .collect(),
         instructions: Vec::new(),
@@ -119,7 +116,13 @@ fn test_no_glyph_exceeds_the_stated_profile() {
         };
         assert!(points <= allowed_points, "glyph {} holds {} points, more than the {} stated", index, points, allowed_points);
         assert!(contours <= allowed_contours, "glyph {} holds {} contours, more than the {} stated", index, contours, allowed_contours);
-        assert!(depth <= maxp.max_component_depth.unwrap(), "glyph {} nests {} levels deep, more than the {} stated", index, depth, maxp.max_component_depth.unwrap());
+        assert!(
+            depth <= maxp.max_component_depth.unwrap(),
+            "glyph {} nests {} levels deep, more than the {} stated",
+            index,
+            depth,
+            maxp.max_component_depth.unwrap()
+        );
     }
 }
 
@@ -138,7 +141,8 @@ pub fn subtables(table: &[u8]) -> Vec<(u16, u16, u16, BTreeMap<u32, u16>)> {
                 CmapSubtable::Format12(_) => 12,
                 _ => panic!("cmap states a subtable of an unwanted format"),
             };
-            let mapping: BTreeMap<u32, u16> = subtable.iter().filter(|(_, glyph)| glyph.to_u32() != 0).map(|(code, glyph)| (code, glyph.to_u32() as u16)).collect();
+            let mapping: BTreeMap<u32, u16> =
+                subtable.iter().filter(|(_, glyph)| glyph.to_u32() != 0).map(|(code, glyph)| (code, glyph.to_u32() as u16)).collect();
             (record.platform_id() as u16, record.encoding_id(), format, mapping)
         })
         .collect()
@@ -208,13 +212,8 @@ fn test_format_4_states_the_header_the_specification_defines() {
         panic!("the Windows BMP encoding states a subtable of another format");
     };
 
-    let following = cmap
-        .encoding_records()
-        .iter()
-        .map(|record| record.subtable_offset().to_u32() as usize)
-        .filter(|offset| *offset > start)
-        .min()
-        .unwrap_or(table.len());
+    let following =
+        cmap.encoding_records().iter().map(|record| record.subtable_offset().to_u32() as usize).filter(|offset| *offset > start).min().unwrap_or(table.len());
     assert_eq!(subtable.length() as usize, following - start);
     assert_eq!(subtable.language(), 0);
 
@@ -293,12 +292,7 @@ pub fn rectangle(x_min: i16, y_min: i16, x_max: i16, y_max: i16) -> Vec<u8> {
         CurvePoint::new(x_max, y_max, true),
         CurvePoint::new(x_max, y_min, true),
     ];
-    let outline = SimpleGlyph {
-        bbox: Bbox { x_min, y_min, x_max, y_max },
-        contours: vec![contour.into()],
-        instructions: Vec::new(),
-        overlaps: false,
-    };
+    let outline = SimpleGlyph { bbox: Bbox { x_min, y_min, x_max, y_max }, contours: vec![contour.into()], instructions: Vec::new(), overlaps: false };
     write_fonts::dump_table(&Glyph::Simple(outline)).expect("failed to serialize glyph")
 }
 

@@ -33,16 +33,18 @@ struct Entry {
 
 fn directory(woff: &[u8]) -> Vec<Entry> {
     let count = u16_at(woff, 12) as usize;
-    (0..count).map(|index| {
-        let at = 44 + 20 * index;
-        Entry {
-            tag: woff[at..at + 4].try_into().expect("four bytes"),
-            offset: u32_at(woff, at + 4) as usize,
-            stored: u32_at(woff, at + 8) as usize,
-            original: u32_at(woff, at + 12) as usize,
-            checksum: u32_at(woff, at + 16),
-        }
-    }).collect()
+    (0..count)
+        .map(|index| {
+            let at = 44 + 20 * index;
+            Entry {
+                tag: woff[at..at + 4].try_into().expect("four bytes"),
+                offset: u32_at(woff, at + 4) as usize,
+                stored: u32_at(woff, at + 8) as usize,
+                original: u32_at(woff, at + 12) as usize,
+                checksum: u32_at(woff, at + 16),
+            }
+        })
+        .collect()
 }
 
 fn table(woff: &[u8], entry: &Entry) -> Vec<u8> {
@@ -165,10 +167,12 @@ fn test_tables_are_stored_in_the_order_of_the_input_font() {
     let woff = WOFF::encode(&sfnt);
 
     let count = u16_at(&sfnt, 4) as usize;
-    let mut input: Vec<(u32, [u8; 4])> = (0..count).map(|index| {
-        let at = 12 + 16 * index;
-        (u32_at(&sfnt, at + 8), sfnt[at..at + 4].try_into().expect("four bytes"))
-    }).collect();
+    let mut input: Vec<(u32, [u8; 4])> = (0..count)
+        .map(|index| {
+            let at = 12 + 16 * index;
+            (u32_at(&sfnt, at + 8), sfnt[at..at + 4].try_into().expect("four bytes"))
+        })
+        .collect();
     input.sort();
     let input: Vec<[u8; 4]> = input.into_iter().map(|(_, tag)| tag).collect();
 

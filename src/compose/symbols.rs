@@ -187,8 +187,17 @@ impl Symbols {
         &[(0xF255, 0xF25B)],
         &[(0xF416, 0xF416), (0xF424, 0xF424), (0xF431, 0xF434), (0xF43E, 0xF43E), (0xF443, 0xF443), (0xF45C, 0xF45C), (0xF46C, 0xF46C)],
         &[
-            (0xF438, 0xF438), (0xF444, 0xF445), (0xF44A, 0xF44B), (0xF460, 0xF460), (0xF467, 0xF467), (0xF470, 0xF470), (0xF47B, 0xF47E),
-            (0xF48B, 0xF48B), (0xF4A2, 0xF4A2), (0xF4C3, 0xF4C3), (0xF51D, 0xF51D),
+            (0xF438, 0xF438),
+            (0xF444, 0xF445),
+            (0xF44A, 0xF44B),
+            (0xF460, 0xF460),
+            (0xF467, 0xF467),
+            (0xF470, 0xF470),
+            (0xF47B, 0xF47E),
+            (0xF48B, 0xF48B),
+            (0xF4A2, 0xF4A2),
+            (0xF4C3, 0xF4C3),
+            (0xF51D, 0xF51D),
         ],
         &[(0xF476, 0xF476), (0xF478, 0xF478), (0xF49A, 0xF49A)],
         &[(0xF4EF, 0xF4F2)],
@@ -259,12 +268,7 @@ impl Symbols {
     pub fn grouped(cmap: &BTreeMap<u32, u16>) -> Vec<Vec<u16>> {
         Symbols::groups
             .iter()
-            .map(|group| {
-                group
-                    .iter()
-                    .flat_map(|(start, end)| (*start..=*end).filter_map(|code| cmap.get(&code).copied()))
-                    .collect::<Vec<u16>>()
-            })
+            .map(|group| group.iter().flat_map(|(start, end)| (*start..=*end).filter_map(|code| cmap.get(&code).copied())).collect::<Vec<u16>>())
             .filter(|group| !group.is_empty())
             .collect()
     }

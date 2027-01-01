@@ -9,10 +9,10 @@ use write_fonts::tables::gpos::{Gpos, PairPos, PairSet, PairValueRecord, Positio
 use write_fonts::tables::layout::{CoverageTable, Feature, FeatureList, FeatureRecord, LangSys, Lookup, LookupFlag, Script, ScriptList, ScriptRecord};
 use write_fonts::types::{GlyphId16, Tag};
 
-use nercone_fonts::variation::space::{Axis, Space};
-use nercone_fonts::sfnt::font::{tags, Font};
-use nercone_fonts::compose::merge::Merger;
 use nercone_fonts::compose::component::Component;
+use nercone_fonts::compose::merge::Merger;
+use nercone_fonts::sfnt::font::{tags, Font};
+use nercone_fonts::variation::space::{Axis, Space};
 
 use common::{build_font, Specimen};
 
@@ -22,11 +22,7 @@ pub fn positioning(first: u16, second: u16, advance: i16, script: &[u8; 4]) -> G
     let lookup = PositionLookup::Pair(Lookup::new(LookupFlag::empty(), vec![PairPos::format_1(coverage, vec![pairs])]));
     let record = FeatureRecord::new(Tag::new(b"kern"), Feature::new(None, vec![0]));
     let entry = Script::new(Some(LangSys::new(vec![0])), Vec::new());
-    Gpos::new(
-        ScriptList::new(vec![ScriptRecord::new(Tag::new(script), entry)]),
-        FeatureList::new(vec![record]),
-        PositionLookupList::new(vec![lookup]),
-    )
+    Gpos::new(ScriptList::new(vec![ScriptRecord::new(Tag::new(script), entry)]), FeatureList::new(vec![record]), PositionLookupList::new(vec![lookup]))
 }
 
 pub fn baselines(ideographic: i16, reference: u16) -> Base {
@@ -172,16 +168,14 @@ fn test_a_language_one_source_lacks_takes_that_sources_default_language_system()
     let extra = vec![kern(vec![1]), FeatureRecord::new(Tag::new(b"palt"), Feature::new(None, vec![2]))];
 
     let mut scripts = ScriptList::new(vec![ScriptRecord::new(Tag::new(b"latn"), Script::new(Some(LangSys::new(vec![0])), Vec::new()))]);
-    let addon = Script::new(
-        Some(LangSys::new(vec![1, 2])),
-        vec![write_fonts::tables::layout::LangSysRecord::new(Tag::new(b"JAN "), LangSys::new(vec![1, 2]))],
-    );
+    let addon = Script::new(Some(LangSys::new(vec![1, 2])), vec![write_fonts::tables::layout::LangSysRecord::new(Tag::new(b"JAN "), LangSys::new(vec![1, 2]))]);
     let others = ScriptList::new(vec![ScriptRecord::new(Tag::new(b"latn"), addon)]);
 
     let features = Merger::records(base, extra, &mut scripts, others);
     let latn = &scripts.script_records.iter().find(|record| record.script_tag == Tag::new(b"latn")).expect("latn is kept").script;
 
-    let expected: std::collections::BTreeMap<Tag, BTreeSet<u16>> = [(Tag::new(b"kern"), BTreeSet::from([0, 1])), (Tag::new(b"palt"), BTreeSet::from([2]))].into_iter().collect();
+    let expected: std::collections::BTreeMap<Tag, BTreeSet<u16>> =
+        [(Tag::new(b"kern"), BTreeSet::from([0, 1])), (Tag::new(b"palt"), BTreeSet::from([2]))].into_iter().collect();
     let default = latn.default_lang_sys.as_ref().expect("a default language system");
     assert_eq!(reached(&features, default), expected);
 

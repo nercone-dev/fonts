@@ -3,9 +3,9 @@ use std::collections::BTreeMap;
 use read_fonts::{FontData, FontRead, FontRef, TopLevelTable};
 use write_fonts::from_obj::ToOwnedTable;
 use write_fonts::types::Tag;
-use write_fonts::{dump_table, FontBuilder};
 use write_fonts::validate::Validate;
 use write_fonts::FontWrite;
+use write_fonts::{dump_table, FontBuilder};
 
 #[allow(non_upper_case_globals)]
 pub const capacity: usize = 0xFFFF;
@@ -71,9 +71,7 @@ impl Font {
     }
 
     pub fn line_extent(&self) -> (f64, f64) {
-        let word = |data: &[u8], at: usize| -> Option<f64> {
-            data.get(at..at + 2).map(|bytes| i16::from_be_bytes([bytes[0], bytes[1]]) as f64)
-        };
+        let word = |data: &[u8], at: usize| -> Option<f64> { data.get(at..at + 2).map(|bytes| i16::from_be_bytes([bytes[0], bytes[1]]) as f64) };
 
         let (mut descender, mut ascender) = (0.0f64, 0.0f64);
         if let Some(hhea) = self.get(tags::HHEA) {
@@ -177,11 +175,7 @@ impl Font {
                 entry.0 += 1;
             }
         }
-        counts
-            .iter()
-            .max_by(|a, b| a.1 .0.cmp(&b.1 .0).then(b.1 .1.cmp(&a.1 .1)))
-            .map(|(advance, _)| *advance)
-            .expect("no advance widths")
+        counts.iter().max_by(|a, b| a.1 .0.cmp(&b.1 .0).then(b.1 .1.cmp(&a.1 .1))).map(|(advance, _)| *advance).expect("no advance widths")
     }
 
     pub fn set_metrics(&mut self, header: Tag, table: Tag, metrics: &[Metric]) {
@@ -815,11 +809,7 @@ impl Font {
         limits.apply(self);
 
         let mut head = self.get(Tag::new(b"head")).expect("missing head").to_vec();
-        let drawn = if font_extent.any {
-            [font_extent.minimum_x, font_extent.minimum_y, font_extent.maximum_x, font_extent.maximum_y]
-        } else {
-            [0.0; 4]
-        };
+        let drawn = if font_extent.any { [font_extent.minimum_x, font_extent.minimum_y, font_extent.maximum_x, font_extent.maximum_y] } else { [0.0; 4] };
         let (descender, ascender) = self.line_extent();
         let advertised = crate::compose::metrics::advertised_bounds(drawn, self.upem() as f64, descender, ascender);
         let bounds = (advertised[0] as i16, advertised[1] as i16, advertised[2] as i16, advertised[3] as i16);

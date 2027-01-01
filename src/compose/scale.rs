@@ -6,16 +6,15 @@ use write_fonts::tables::base::{Axis as BaseAxis, Base, BaseCoord, MinMax};
 use write_fonts::tables::gdef::CaretValue;
 use write_fonts::tables::glyf::{Anchor, Bbox, Glyph};
 use write_fonts::tables::gpos::{
-    AnchorTable, CursivePos, ExtensionSubtable, MarkArray, MarkBasePos, MarkLigPos, MarkMarkPos, PairPos,
-    PositionLookup, SinglePos, ValueRecord,
+    AnchorTable, CursivePos, ExtensionSubtable, MarkArray, MarkBasePos, MarkLigPos, MarkMarkPos, PairPos, PositionLookup, SinglePos, ValueRecord,
 };
 use write_fonts::tables::gvar::{GlyphDelta, GlyphDeltas, GlyphVariations, Gvar, Tent};
 use write_fonts::tables::variations::{ItemVariationData, ItemVariationStore};
 use write_fonts::types::{F2Dot14, FWord, GlyphId, UfWord};
 
-use crate::variation::space::iup_delta;
 use crate::sfnt::font::{tags, Font, Metric, Points};
 use crate::sfnt::layout::{Lists, WIDE};
+use crate::variation::space::iup_delta;
 
 pub struct Scaler {
     pub factor: f64,
@@ -63,10 +62,7 @@ impl Scaler {
             let scaled: Vec<Metric> = font
                 .metrics(header, table)
                 .iter()
-                .map(|metric| Metric {
-                    advance: self.round(metric.advance as f64) as u16,
-                    bearing: self.round(metric.bearing as f64) as i16,
-                })
+                .map(|metric| Metric { advance: self.round(metric.advance as f64) as u16, bearing: self.round(metric.bearing as f64) as i16 })
                 .collect();
             font.set_metrics(header, table, &scaled);
         }
@@ -319,11 +315,9 @@ impl Scaler {
     }
 
     pub fn controls(&self, font: &mut Font) {
-        let scaled: Option<Vec<u8>> = font.get(tags::CVT).map(|data| {
-            data.as_chunks::<2>().0.iter()
-                .flat_map(|pair| (self.round(i16::from_be_bytes(*pair) as f64) as i16).to_be_bytes())
-                .collect()
-        });
+        let scaled: Option<Vec<u8>> = font
+            .get(tags::CVT)
+            .map(|data| data.as_chunks::<2>().0.iter().flat_map(|pair| (self.round(i16::from_be_bytes(*pair) as f64) as i16).to_be_bytes()).collect());
         if let Some(scaled) = scaled {
             font.set(tags::CVT, scaled);
         }

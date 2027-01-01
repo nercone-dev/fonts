@@ -1,8 +1,8 @@
 mod common;
 
+use nercone_fonts::compose::component::Component;
 use nercone_fonts::compose::metrics::{advertised_bounds, Metrics};
 use nercone_fonts::spec::style::{Slope, Style, Weight};
-use nercone_fonts::compose::component::Component;
 
 use common::{build_font, family, Specimen};
 
@@ -67,10 +67,7 @@ fn test_window_metrics_follow_base() {
     let metrics = Metrics::of(&base, false);
 
     let taller = addon.font.read::<read_fonts::tables::os2::Os2>().expect("missing OS/2");
-    assert!(
-        taller.us_win_ascent() > 980 && taller.us_win_descent() > 236,
-        "the addon has to reach past the base for this test to prove anything"
-    );
+    assert!(taller.us_win_ascent() > 980 && taller.us_win_descent() > 236, "the addon has to reach past the base for this test to prove anything");
 
     assert_eq!(metrics.window_ascent, 980);
     assert_eq!(metrics.window_descent, 236);

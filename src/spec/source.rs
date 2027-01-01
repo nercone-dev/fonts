@@ -106,16 +106,10 @@ impl Download {
     }
 
     pub fn fetch(url: &str, sha256: &str) -> Result<Vec<u8>> {
-        let response = ureq::get(url)
-            .header("User-Agent", &Download::user_agent())
-            .call()
-            .map_err(|error| Error::new(format!("failed to fetch {}: {}", url, error)))?;
+        let response =
+            ureq::get(url).header("User-Agent", &Download::user_agent()).call().map_err(|error| Error::new(format!("failed to fetch {}: {}", url, error)))?;
         let mut data = Vec::new();
-        response
-            .into_body()
-            .into_reader()
-            .read_to_end(&mut data)
-            .map_err(|error| Error::new(format!("failed to read {}: {}", url, error)))?;
+        response.into_body().into_reader().read_to_end(&mut data).map_err(|error| Error::new(format!("failed to read {}: {}", url, error)))?;
 
         let found = Download::sha256(&data);
         if !found.eq_ignore_ascii_case(sha256) {

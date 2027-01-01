@@ -16,12 +16,12 @@ use crate::compose::merge::Merger;
 use crate::compose::metrics::Metrics;
 use crate::compose::naming::{Names, Notice};
 use crate::compose::symbols::Cell;
-use crate::sfnt::layout::Lists;
 use crate::error::{Error, Result};
 use crate::outline::convert::Outlines;
 use crate::output::woff::{WOFF, WOFF2};
 use crate::sfnt::font::{capacity, tags, Font};
 use crate::sfnt::harfbuzz;
+use crate::sfnt::layout::Lists;
 use crate::spec::family::{Family, Typeface};
 use crate::spec::format::Format;
 use crate::spec::style::{Slope, Style, Weight};
@@ -56,14 +56,7 @@ pub struct Builder {
 
 impl Builder {
     pub fn new(family: Family, formats: Vec<Format>, directory: &Path) -> Builder {
-        Builder {
-            family,
-            formats,
-            directory: directory.to_path_buf(),
-            axis: Axis::new(100.0, 400.0, 900.0),
-            notice: String::new(),
-            quiet: false,
-        }
+        Builder { family, formats, directory: directory.to_path_buf(), axis: Axis::new(100.0, 400.0, 900.0), notice: String::new(), quiet: false }
     }
 
     pub fn note(&self, message: &str) {
@@ -152,7 +145,9 @@ impl Builder {
         input.all_layout_features();
         input.all_layout_scripts();
         input.all_names();
-        input.flags(harfbuzz::FLAGS_NOTDEF_OUTLINE | harfbuzz::FLAGS_GLYPH_NAMES | harfbuzz::FLAGS_NO_PRUNE_UNICODE_RANGES | harfbuzz::FLAGS_PASSTHROUGH_UNRECOGNIZED);
+        input.flags(
+            harfbuzz::FLAGS_NOTDEF_OUTLINE | harfbuzz::FLAGS_GLYPH_NAMES | harfbuzz::FLAGS_NO_PRUNE_UNICODE_RANGES | harfbuzz::FLAGS_PASSTHROUGH_UNRECOGNIZED,
+        );
         for (tag, value) in locations {
             input.pin_axis(&face, *tag, *value as f32);
         }
@@ -248,11 +243,7 @@ impl Builder {
         let mut components: Vec<&Component> = vec![&base];
         components.extend(addons.iter());
         let masters = self.masters(&components, &space);
-        self.note(&format!(
-            "{} masters at {}",
-            masters.len(),
-            masters.iter().map(|weight| (*weight as i64).to_string()).collect::<Vec<String>>().join(", ")
-        ));
+        self.note(&format!("{} masters at {}", masters.len(), masters.iter().map(|weight| (*weight as i64).to_string()).collect::<Vec<String>>().join(", ")));
         drop(components);
 
         base.retarget(&space, &masters);
@@ -265,7 +256,8 @@ impl Builder {
             return Err(Error::new(format!("{} needs {} glyphs, more than the {} a font can hold", self.family.name, total, capacity)));
         }
 
-        let merger = Merger::new(base, addons, Space::new(Axis::new(space.axis.minimum, space.axis.default, space.axis.maximum), Some(space.segments.clone())), true);
+        let merger =
+            Merger::new(base, addons, Space::new(Axis::new(space.axis.minimum, space.axis.default, space.axis.maximum), Some(space.segments.clone())), true);
         let mut font = merger.build();
 
         if !substitutions.is_empty() {
@@ -277,10 +269,7 @@ impl Builder {
 
     pub fn space(&self, reference: &Component) -> Space {
         let found = reference.space();
-        Space::new(
-            Axis::new(self.axis.minimum, self.axis.default, self.axis.maximum),
-            found.map(|space| space.segments),
-        )
+        Space::new(Axis::new(self.axis.minimum, self.axis.default, self.axis.maximum), found.map(|space| space.segments))
     }
 
     pub fn masters(&self, components: &[&Component], space: &Space) -> Vec<f64> {
@@ -289,11 +278,8 @@ impl Builder {
             found.extend(component.breakpoints(space));
         }
 
-        let mut rounded: Vec<f64> = found
-            .into_iter()
-            .map(|weight| weight.round_ties_even())
-            .filter(|weight| self.axis.minimum <= *weight && *weight <= self.axis.maximum)
-            .collect();
+        let mut rounded: Vec<f64> =
+            found.into_iter().map(|weight| weight.round_ties_even()).filter(|weight| self.axis.minimum <= *weight && *weight <= self.axis.maximum).collect();
         rounded.push(self.axis.default);
         rounded.sort_by(f64::total_cmp);
         rounded.dedup();
@@ -345,12 +331,9 @@ impl Builder {
             table.feature_list_mut().feature_records = order.iter().map(|old| sorted[*old].take().unwrap()).collect();
             crate::sfnt::layout::Visit::features(&mut table, &mut |index: &mut u16| *index = mapping[*index as usize]);
 
-            let position = table
-                .feature_list_mut()
-                .feature_records
-                .iter()
-                .position(|record| record.feature_tag == Tag::new(b"rvrn"))
-                .expect("rvrn feature missing") as u16;
+            let position =
+                table.feature_list_mut().feature_records.iter().position(|record| record.feature_tag == Tag::new(b"rvrn")).expect("rvrn feature missing")
+                    as u16;
             for record in table.script_list_mut().script_records.iter_mut() {
                 if record.script.default_lang_sys.as_ref().is_none() {
                     record.script.default_lang_sys = Some(LangSys::new(Vec::new())).into();
@@ -367,11 +350,7 @@ impl Builder {
 
         let axis = {
             let fvar = font.read::<read_fonts::tables::fvar::Fvar>().expect("missing fvar");
-            fvar.axes()
-                .expect("failed to parse fvar axes")
-                .iter()
-                .position(|entry| entry.axis_tag() == Axis::tag())
-                .expect("missing weight axis") as u16
+            fvar.axes().expect("failed to parse fvar axes").iter().position(|entry| entry.axis_tag() == Axis::tag()).expect("missing weight axis") as u16
         };
 
         let condition = ConditionFormat1::new(axis, F2Dot14::from_f32(space.normalize(emphasis) as f32), F2Dot14::from_f32(1.0));
@@ -412,18 +391,12 @@ impl Builder {
             return;
         }
 
-        let assignments: BTreeMap<u32, u16> = font
-            .cmap()
-            .into_iter()
-            .map(|(code, glyph)| (code, substitutions.get(&glyph).copied().unwrap_or(glyph)))
-            .collect();
+        let assignments: BTreeMap<u32, u16> =
+            font.cmap().into_iter().map(|(code, glyph)| (code, substitutions.get(&glyph).copied().unwrap_or(glyph))).collect();
 
         // Sequences that show a regular glyph show its bold substitute too.
-        let sequences = font
-            .sequences()
-            .into_iter()
-            .map(|(key, glyph)| (key, glyph.map(|glyph| substitutions.get(&glyph).copied().unwrap_or(glyph))))
-            .collect();
+        let sequences =
+            font.sequences().into_iter().map(|(key, glyph)| (key, glyph.map(|glyph| substitutions.get(&glyph).copied().unwrap_or(glyph)))).collect();
         font.set(tags::CMAP, crate::sfnt::font::charmap(&assignments, &sequences));
     }
 

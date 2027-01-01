@@ -11,18 +11,18 @@ pub enum Format {
 impl Format {
     pub fn extension(self) -> &'static str {
         match self {
-            Format::TTF   => "ttf",
-            Format::OTF   => "otf",
-            Format::WOFF  => "woff",
+            Format::TTF => "ttf",
+            Format::OTF => "otf",
+            Format::WOFF => "woff",
             Format::WOFF2 => "woff2",
         }
     }
 
     pub fn directory(self) -> &'static str {
         match self {
-            Format::TTF   => "TTF",
-            Format::OTF   => "OTF",
-            Format::WOFF  => "WOFF",
+            Format::TTF => "TTF",
+            Format::OTF => "OTF",
+            Format::WOFF => "WOFF",
             Format::WOFF2 => "WOFF2",
         }
     }

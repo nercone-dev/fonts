@@ -4,9 +4,9 @@ use std::collections::BTreeSet;
 
 use write_fonts::types::Tag;
 
-use nercone_fonts::variation::space::Axis;
-use nercone_fonts::sfnt::font::tags;
 use nercone_fonts::compose::component::Component;
+use nercone_fonts::sfnt::font::tags;
+use nercone_fonts::variation::space::Axis;
 
 use common::{build_font, coordinates, Specimen};
 

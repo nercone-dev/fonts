@@ -225,7 +225,8 @@ pub fn checksum(targets: &[String]) -> Result<()> {
                 .call()
                 .map_err(|error| Error::new(format!("failed to fetch {}: {}", target, error)))?;
             let mut data = Vec::new();
-            std::io::Read::read_to_end(&mut response.into_body().into_reader(), &mut data).map_err(|error| Error::new(format!("failed to read {}: {}", target, error)))?;
+            std::io::Read::read_to_end(&mut response.into_body().into_reader(), &mut data)
+                .map_err(|error| Error::new(format!("failed to read {}: {}", target, error)))?;
             data
         } else {
             std::fs::read(target).map_err(|error| Error::new(format!("failed to read {}: {}", target, error)))?

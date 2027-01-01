@@ -16,10 +16,10 @@ use write_fonts::tables::post::Post;
 use write_fonts::types::{Fixed, GlyphId, NameId, Tag, Version16Dot16};
 use write_fonts::OffsetMarker;
 
-use nercone_fonts::variation::space::{interpolate, iup_delta, support_scalar, Space};
-use nercone_fonts::sfnt::font::{charmap, tags, Font, Metric, Points};
 use nercone_fonts::compose::naming;
+use nercone_fonts::sfnt::font::{charmap, tags, Font, Metric, Points};
 use nercone_fonts::spec::family::{Family, License, Typeface, Vendor, Version};
+use nercone_fonts::variation::space::{interpolate, iup_delta, support_scalar, Space};
 
 /// A family with no sources, for code that only reads its settings.
 pub fn family() -> Family {
@@ -51,14 +51,7 @@ pub struct Specimen {
 
 impl Specimen {
     pub fn new() -> Specimen {
-        Specimen {
-            upem: 1000,
-            typo: (800, -200, 0),
-            line: (1000, -250, 0),
-            window: (1000, 250),
-            selection: 0x40,
-            axes: Vec::new(),
-        }
+        Specimen { upem: 1000, typo: (800, -200, 0), line: (1000, -250, 0), window: (1000, 250), selection: 0x40, axes: Vec::new() }
     }
 }
 
@@ -70,18 +63,9 @@ impl Default for Specimen {
 
 pub fn square(upem: u16) -> SimpleGlyph {
     let side = (upem / 2) as i16;
-    let contour: Vec<CurvePoint> = vec![
-        CurvePoint::new(50, 0, true),
-        CurvePoint::new(50, side, true),
-        CurvePoint::new(side, side, true),
-        CurvePoint::new(side, 0, true),
-    ];
-    SimpleGlyph {
-        bbox: Bbox { x_min: 50, y_min: 0, x_max: side, y_max: side },
-        contours: vec![contour.into()],
-        instructions: Vec::new(),
-        overlaps: false,
-    }
+    let contour: Vec<CurvePoint> =
+        vec![CurvePoint::new(50, 0, true), CurvePoint::new(50, side, true), CurvePoint::new(side, side, true), CurvePoint::new(side, 0, true)];
+    SimpleGlyph { bbox: Bbox { x_min: 50, y_min: 0, x_max: side, y_max: side }, contours: vec![contour.into()], instructions: Vec::new(), overlaps: false }
 }
 
 pub fn build_font(glyphs: &[(u32, &str)], specimen: &Specimen) -> Font {
@@ -93,60 +77,64 @@ pub fn build_font(glyphs: &[(u32, &str)], specimen: &Specimen) -> Font {
     let side = (specimen.upem / 2) as i16;
     let mut font = Font { tables: BTreeMap::new() };
 
-    font.put(tags::HEAD, &Head {
-        font_revision: Fixed::from_f64(1.0),
-        units_per_em: specimen.upem,
-        x_min: 50,
-        y_min: 0,
-        x_max: side,
-        y_max: side,
-        ..Default::default()
-    });
-    font.put(tags::MAXP, &Maxp {
-        num_glyphs: order.len() as u16,
-        max_points: Some(4),
-        max_contours: Some(1),
-        max_composite_points: Some(0),
-        max_composite_contours: Some(0),
-        max_zones: Some(2),
-        max_twilight_points: Some(0),
-        max_storage: Some(0),
-        max_function_defs: Some(0),
-        max_instruction_defs: Some(0),
-        max_stack_elements: Some(0),
-        max_size_of_instructions: Some(0),
-        max_component_elements: Some(0),
-        max_component_depth: Some(0),
-    });
-    font.put(tags::HHEA, &Hhea {
-        ascender: specimen.line.0.into(),
-        descender: specimen.line.1.into(),
-        line_gap: specimen.line.2.into(),
-        caret_slope_rise: 1,
-        ..Default::default()
-    });
+    font.put(
+        tags::HEAD,
+        &Head { font_revision: Fixed::from_f64(1.0), units_per_em: specimen.upem, x_min: 50, y_min: 0, x_max: side, y_max: side, ..Default::default() },
+    );
+    font.put(
+        tags::MAXP,
+        &Maxp {
+            num_glyphs: order.len() as u16,
+            max_points: Some(4),
+            max_contours: Some(1),
+            max_composite_points: Some(0),
+            max_composite_contours: Some(0),
+            max_zones: Some(2),
+            max_twilight_points: Some(0),
+            max_storage: Some(0),
+            max_function_defs: Some(0),
+            max_instruction_defs: Some(0),
+            max_stack_elements: Some(0),
+            max_size_of_instructions: Some(0),
+            max_component_elements: Some(0),
+            max_component_depth: Some(0),
+        },
+    );
+    font.put(
+        tags::HHEA,
+        &Hhea {
+            ascender: specimen.line.0.into(),
+            descender: specimen.line.1.into(),
+            line_gap: specimen.line.2.into(),
+            caret_slope_rise: 1,
+            ..Default::default()
+        },
+    );
 
     let outline = write_fonts::dump_table(&Glyph::Simple(square(specimen.upem))).expect("failed to serialize glyph");
     let outlines: Vec<Vec<u8>> = order.iter().map(|_| outline.clone()).collect();
     font.set_glyphs(&outlines);
     font.set_metrics(tags::HHEA, tags::HMTX, &vec![Metric { advance: specimen.upem / 2 + 100, bearing: 50 }; order.len()]);
 
-    font.put(tags::OS2, &Os2 {
-        s_typo_ascender: specimen.typo.0,
-        s_typo_descender: specimen.typo.1,
-        s_typo_line_gap: specimen.typo.2,
-        us_win_ascent: specimen.window.0,
-        us_win_descent: specimen.window.1,
-        fs_selection: SelectionFlags::from_bits_truncate(specimen.selection),
-        s_cap_height: Some(700),
-        sx_height: Some(500),
-        ul_code_page_range_1: Some(1),
-        ul_code_page_range_2: Some(0),
-        us_default_char: Some(0),
-        us_break_char: Some(32),
-        us_max_context: Some(0),
-        ..Default::default()
-    });
+    font.put(
+        tags::OS2,
+        &Os2 {
+            s_typo_ascender: specimen.typo.0,
+            s_typo_descender: specimen.typo.1,
+            s_typo_line_gap: specimen.typo.2,
+            us_win_ascent: specimen.window.0,
+            us_win_descent: specimen.window.1,
+            fs_selection: SelectionFlags::from_bits_truncate(specimen.selection),
+            s_cap_height: Some(700),
+            sx_height: Some(500),
+            ul_code_page_range_1: Some(1),
+            ul_code_page_range_2: Some(0),
+            us_default_char: Some(0),
+            us_break_char: Some(32),
+            us_max_context: Some(0),
+            ..Default::default()
+        },
+    );
     font.put(tags::POST, &Post { version: Version16Dot16::VERSION_3_0, ..Default::default() });
 
     let mapping: BTreeMap<u32, u16> = glyphs
@@ -212,11 +200,7 @@ pub fn location(font: &Font, position: &[(Tag, f64)]) -> HashMap<Tag, f64> {
     let mut found = HashMap::new();
     for (index, entry) in fvar.axes().expect("failed to parse fvar axes").iter().enumerate() {
         let tag = entry.axis_tag();
-        let value = position
-            .iter()
-            .find(|(wanted, _)| *wanted == tag)
-            .map(|(_, value)| *value)
-            .unwrap_or_else(|| entry.default_value().to_f64());
+        let value = position.iter().find(|(wanted, _)| *wanted == tag).map(|(_, value)| *value).unwrap_or_else(|| entry.default_value().to_f64());
         let mut coordinate = normalize(entry.min_value().to_f64(), entry.default_value().to_f64(), entry.max_value().to_f64(), value);
         if let Some(pairs) = mappings.get(index) {
             if !pairs.is_empty() {
@@ -247,14 +231,7 @@ pub fn outline(font: &Font, glyph: u32, position: &[(Tag, f64)]) -> Vec<(i32, i3
     let total = points.coordinates.len();
     let mut sample: Vec<Point> = points.coordinates.clone();
 
-    let axes: Vec<Tag> = reference
-        .fvar()
-        .expect("missing fvar")
-        .axes()
-        .expect("failed to parse fvar axes")
-        .iter()
-        .map(|entry| entry.axis_tag())
-        .collect();
+    let axes: Vec<Tag> = reference.fvar().expect("missing fvar").axes().expect("failed to parse fvar axes").iter().map(|entry| entry.axis_tag()).collect();
 
     if let Ok(gvar) = reference.gvar() {
         if let Ok(Some(variations)) = gvar.glyph_variation_data(identifier) {
@@ -267,11 +244,8 @@ pub fn outline(font: &Font, glyph: u32, position: &[(Tag, f64)]) -> Vec<(i32, i3
                     ),
                     _ => (peaks.iter().map(|peak| peak.min(0.0)).collect(), peaks.iter().map(|peak| peak.max(0.0)).collect()),
                 };
-                let support: Vec<(Tag, (f64, f64, f64))> = axes
-                    .iter()
-                    .copied()
-                    .zip(peaks.iter().zip(starts.iter().zip(&ends)).map(|(peak, (start, end))| (*start, *peak, *end)))
-                    .collect();
+                let support: Vec<(Tag, (f64, f64, f64))> =
+                    axes.iter().copied().zip(peaks.iter().zip(starts.iter().zip(&ends)).map(|(peak, (start, end))| (*start, *peak, *end))).collect();
 
                 let scalar = support_scalar(&coordinates, &support);
                 if scalar == 0.0 {

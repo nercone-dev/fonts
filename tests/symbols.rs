@@ -3,9 +3,9 @@ mod common;
 use read_fonts::tables::glyf::CurvePoint;
 use write_fonts::tables::glyf::{Bbox, Glyph, SimpleGlyph};
 
-use nercone_fonts::sfnt::font::{tags, Extent};
 use nercone_fonts::compose::component::Component;
 use nercone_fonts::compose::symbols::{Align, Cell, Placement, Stretch, Symbols};
+use nercone_fonts::sfnt::font::{tags, Extent};
 
 use common::{build_font, Specimen};
 
@@ -325,15 +325,8 @@ fn test_outline_bounds_follow_the_curve_and_not_its_controls() {
 #[test]
 fn test_outline_bounds_read_contours_without_an_on_curve_point() {
     let mut found = Extent::new();
-    found.contour(
-        [
-            CurvePoint::new(0, 500, false),
-            CurvePoint::new(500, 1000, false),
-            CurvePoint::new(1000, 500, false),
-            CurvePoint::new(500, 0, false),
-        ]
-        .iter(),
-    );
+    found
+        .contour([CurvePoint::new(0, 500, false), CurvePoint::new(500, 1000, false), CurvePoint::new(1000, 500, false), CurvePoint::new(500, 0, false)].iter());
 
     assert_eq!((found.minimum_x, found.maximum_x), (125.0, 875.0));
     assert_eq!((found.minimum_y, found.maximum_y), (125.0, 875.0));

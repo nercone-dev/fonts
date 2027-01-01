@@ -10,8 +10,7 @@ use write_fonts::tables::avar::{Avar, AxisValueMap, SegmentMaps};
 use write_fonts::tables::gvar::iup::iup_delta_optimize;
 use write_fonts::tables::gvar::{GlyphDelta, GlyphDeltas, GlyphVariations, Gvar, Tent};
 use write_fonts::tables::variations::{
-    ItemVariationData, ItemVariationStore as ItemVariationStoreOwned, RegionAxisCoordinates,
-    VariationRegion, VariationRegionList,
+    ItemVariationData, ItemVariationStore as ItemVariationStoreOwned, RegionAxisCoordinates, VariationRegion, VariationRegionList,
 };
 use write_fonts::types::{F2Dot14, GlyphId, Tag};
 
@@ -296,10 +295,7 @@ impl Space {
             .iter()
             .map(|map| {
                 let map = map.as_ref().expect("failed to parse avar segment");
-                map.axis_value_maps()
-                    .iter()
-                    .map(|value| (value.from_coordinate().to_f32() as f64, value.to_coordinate().to_f32() as f64))
-                    .collect()
+                map.axis_value_maps().iter().map(|value| (value.from_coordinate().to_f32() as f64, value.to_coordinate().to_f32() as f64)).collect()
             })
             .collect()
     }
@@ -340,10 +336,7 @@ impl Space {
 
     pub fn segment_map(&self) -> SegmentMaps {
         SegmentMaps::new(
-            self.segments
-                .iter()
-                .map(|(plain, mapped)| AxisValueMap::new(F2Dot14::from_f32(*plain as f32), F2Dot14::from_f32(*mapped as f32)))
-                .collect(),
+            self.segments.iter().map(|(plain, mapped)| AxisValueMap::new(F2Dot14::from_f32(*plain as f32), F2Dot14::from_f32(*mapped as f32))).collect(),
         )
     }
 
@@ -470,10 +463,7 @@ impl Mapping {
                         start.values().iter().map(|value| value.get().to_f32() as f64).collect(),
                         end.values().iter().map(|value| value.get().to_f32() as f64).collect(),
                     ),
-                    _ => (
-                        peaks.iter().map(|peak| peak.min(0.0)).collect::<Vec<f64>>(),
-                        peaks.iter().map(|peak| peak.max(0.0)).collect::<Vec<f64>>(),
-                    ),
+                    _ => (peaks.iter().map(|peak| peak.min(0.0)).collect::<Vec<f64>>(), peaks.iter().map(|peak| peak.max(0.0)).collect::<Vec<f64>>()),
                 };
                 found.push(peaks.iter().zip(starts.iter().zip(&ends)).map(|(peak, (start, end))| (*start, *peak, *end)).collect());
             }
@@ -641,7 +631,8 @@ impl Mapping {
                     ),
                     _ => (peaks.iter().map(|peak| peak.min(0.0)).collect(), peaks.iter().map(|peak| peak.max(0.0)).collect()),
                 };
-                let support: Vec<(Tag, (f64, f64, f64))> = axes.iter().copied().zip(peaks.iter().zip(starts.iter().zip(&ends)).map(|(peak, (start, end))| (*start, *peak, *end))).collect();
+                let support: Vec<(Tag, (f64, f64, f64))> =
+                    axes.iter().copied().zip(peaks.iter().zip(starts.iter().zip(&ends)).map(|(peak, (start, end))| (*start, *peak, *end))).collect();
 
                 let mut deltas: Vec<Option<Vec2>> = vec![None; total];
                 if tuple.has_deltas_for_all_points() {
@@ -695,7 +686,8 @@ impl Mapping {
                     origins.iter().map(|value| kurbo::Point::new(value.x, value.y)).collect(),
                     tolerance,
                     &points.ends,
-                ).expect("failed to optimize deltas");
+                )
+                .expect("failed to optimize deltas");
                 tuples.push(GlyphDeltas::new(Mapping::tents(region, axes), optimized));
             }
 
@@ -723,11 +715,8 @@ impl Mapping {
                 continue;
             };
 
-            let supports: Vec<Support> = data
-                .region_indexes()
-                .iter()
-                .map(|index| axes.iter().copied().zip(regions[index.get() as usize].iter().copied()).collect())
-                .collect();
+            let supports: Vec<Support> =
+                data.region_indexes().iter().map(|index| axes.iter().copied().zip(regions[index.get() as usize].iter().copied()).collect()).collect();
 
             let count = data.item_count() as usize;
             let mut sequences: HashMap<NormalizedLocation, Vec<f64>> = HashMap::new();
@@ -789,12 +778,7 @@ impl Mapping {
                         rows.extend((value as i16).to_be_bytes());
                     }
                 }
-                Some(ItemVariationData::new(
-                    items as u16,
-                    model_regions.len() as u16,
-                    (0..model_regions.len() as u16).collect(),
-                    rows,
-                ))
+                Some(ItemVariationData::new(items as u16, model_regions.len() as u16, (0..model_regions.len() as u16).collect(), rows))
             })
             .collect();
 
@@ -848,12 +832,13 @@ impl Mapping {
             let table = Avar::new(
                 tags.iter()
                     .map(|tag| {
-                        let pairs = segments
-                            .iter()
-                            .find(|(found, _)| found == tag)
-                            .map(|(_, pairs)| pairs.clone())
-                            .unwrap_or_else(Space::identity);
-                        SegmentMaps::new(pairs.iter().map(|(plain, mapped)| AxisValueMap::new(F2Dot14::from_f32(*plain as f32), F2Dot14::from_f32(*mapped as f32))).collect())
+                        let pairs = segments.iter().find(|(found, _)| found == tag).map(|(_, pairs)| pairs.clone()).unwrap_or_else(Space::identity);
+                        SegmentMaps::new(
+                            pairs
+                                .iter()
+                                .map(|(plain, mapped)| AxisValueMap::new(F2Dot14::from_f32(*plain as f32), F2Dot14::from_f32(*mapped as f32)))
+                                .collect(),
+                        )
                     })
                     .collect(),
             );

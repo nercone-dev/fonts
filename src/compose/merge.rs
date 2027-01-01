@@ -8,14 +8,16 @@ use write_fonts::tables::gdef::Gdef;
 use write_fonts::tables::gpos::Gpos;
 use write_fonts::tables::gsub::Gsub;
 use write_fonts::tables::gvar::{GlyphDelta, GlyphDeltas, GlyphVariations, Gvar, Tent};
-use write_fonts::tables::layout::{ClassDef, ClassDefFormat2, ClassRangeRecord, CoverageTable, Feature, FeatureList, FeatureRecord, LangSys, LangSysRecord, Script, ScriptList, ScriptRecord};
+use write_fonts::tables::layout::{
+    ClassDef, ClassDefFormat2, ClassRangeRecord, CoverageTable, Feature, FeatureList, FeatureRecord, LangSys, LangSysRecord, Script, ScriptList, ScriptRecord,
+};
 use write_fonts::tables::variations::{ItemVariationData, ItemVariationStore, RegionAxisCoordinates, VariationRegion, VariationRegionList};
 use write_fonts::types::{F2Dot14, Fixed, GlyphId, GlyphId16, NameId, Tag};
 
-use crate::variation::space::{Axis, Space};
+use crate::compose::component::Component;
 use crate::sfnt::font::{tags, Font, Metric, Points, Sequences};
 use crate::sfnt::layout::{Lists, Shifter, WIDE};
-use crate::compose::component::Component;
+use crate::variation::space::{Axis, Space};
 
 pub struct Tuple {
     pub tents: Vec<Tent>,
@@ -256,8 +258,14 @@ impl Merger {
             return Vec::new();
         };
         let list = match tag {
-            tags::GSUB => read_fonts::tables::gsub::Gsub::read(read_fonts::FontData::new(data)).expect("failed to parse GSUB").script_list().expect("failed to parse scripts"),
-            _ => read_fonts::tables::gpos::Gpos::read(read_fonts::FontData::new(data)).expect("failed to parse GPOS").script_list().expect("failed to parse scripts"),
+            tags::GSUB => read_fonts::tables::gsub::Gsub::read(read_fonts::FontData::new(data))
+                .expect("failed to parse GSUB")
+                .script_list()
+                .expect("failed to parse scripts"),
+            _ => read_fonts::tables::gpos::Gpos::read(read_fonts::FontData::new(data))
+                .expect("failed to parse GPOS")
+                .script_list()
+                .expect("failed to parse scripts"),
         };
         list.script_records().iter().map(|record| record.script_tag().to_string()).collect()
     }
@@ -384,11 +392,7 @@ impl Merger {
             lookups,
             features,
             marks: self.definitions.as_ref().and_then(|found| found.mark_glyph_sets_def.as_ref().map(|sets| sets.coverages.len() as u16)).unwrap_or(0),
-            outers: self
-                .definitions
-                .as_ref()
-                .and_then(|found| found.item_var_store.as_ref().map(|store| store.item_variation_data.len() as u16))
-                .unwrap_or(0),
+            outers: self.definitions.as_ref().and_then(|found| found.item_var_store.as_ref().map(|store| store.item_variation_data.len() as u16)).unwrap_or(0),
         };
 
         let mut substitutions = addon.font.get(tags::GSUB).map(|data| {
@@ -619,10 +623,7 @@ impl Merger {
     pub fn classes(&mut self, addon: Gdef) {
         let base = self.definitions.as_mut().expect("GDEF accumulator missing");
 
-        for (own, other) in [
-            (&mut base.glyph_class_def, addon.glyph_class_def),
-            (&mut base.mark_attach_class_def, addon.mark_attach_class_def),
-        ] {
+        for (own, other) in [(&mut base.glyph_class_def, addon.glyph_class_def), (&mut base.mark_attach_class_def, addon.mark_attach_class_def)] {
             let Some(other) = other.into_inner() else { continue };
             match own.as_mut() {
                 None => *own = Some(other).into(),
@@ -820,12 +821,7 @@ impl Merger {
         };
 
         let upem = self.base.font.upem() as i32;
-        let ascent = self
-            .base
-            .font
-            .get(tags::VHEA)
-            .map(|data| i16::from_be_bytes(data[4..6].try_into().unwrap()) as i32)
-            .unwrap_or(upem / 2);
+        let ascent = self.base.font.get(tags::VHEA).map(|data| i16::from_be_bytes(data[4..6].try_into().unwrap()) as i32).unwrap_or(upem / 2);
 
         let glyphs = self.base.font.glyphs();
         let filled: Vec<Metric> = vertical
@@ -834,11 +830,8 @@ impl Merger {
             .map(|(index, entry)| match entry {
                 Some(metric) => metric,
                 None => {
-                    let top = glyphs
-                        .get(index)
-                        .filter(|data| data.len() >= 10)
-                        .map(|data| i16::from_be_bytes(data[8..10].try_into().unwrap()) as i32)
-                        .unwrap_or(0);
+                    let top =
+                        glyphs.get(index).filter(|data| data.len() >= 10).map(|data| i16::from_be_bytes(data[8..10].try_into().unwrap()) as i32).unwrap_or(0);
                     Metric { advance: upem as u16, bearing: (ascent - top) as i16 }
                 }
             })

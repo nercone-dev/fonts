@@ -61,7 +61,12 @@ fn test_members_are_read_from_tar_archives_plain_or_compressed() {
     xz.write_all(&plain).expect("written");
     let xz = xz.finish().expect("compressed");
 
-    for (url, data) in [("https://example.com/f.tar", &plain), ("https://example.com/f.tar.gz", &gzip), ("https://example.com/f.tgz", &gzip), ("https://example.com/f.tar.xz", &xz)] {
+    for (url, data) in [
+        ("https://example.com/f.tar", &plain),
+        ("https://example.com/f.tar.gz", &gzip),
+        ("https://example.com/f.tgz", &gzip),
+        ("https://example.com/f.tar.xz", &xz),
+    ] {
         assert_eq!(Download::extract(url, data, "a/B.ttf").expect(url), b"second", "{}", url);
         assert!(Download::extract(url, data, "a/C.ttf").is_err(), "{}", url);
     }
@@ -79,7 +84,8 @@ fn test_store_writes_the_whole_file_and_leaves_nothing_else() {
     Download::store(&path, b"contents").expect("stored");
     assert_eq!(std::fs::read(&path).expect("written"), b"contents");
 
-    let names: Vec<String> = std::fs::read_dir(path.parent().expect("a parent")).expect("listed")
+    let names: Vec<String> = std::fs::read_dir(path.parent().expect("a parent"))
+        .expect("listed")
         .map(|entry| entry.expect("an entry").file_name().to_string_lossy().into_owned())
         .collect();
     assert_eq!(names, vec!["Font.ttf".to_string()]);

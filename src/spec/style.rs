@@ -1,14 +1,14 @@
 #[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum Weight {
-    Thin       = 100,
+    Thin = 100,
     ExtraLight = 200,
-    Light      = 300,
-    Regular    = 400,
-    Medium     = 500,
-    SemiBold   = 600,
-    Bold       = 700,
-    ExtraBold  = 800,
-    Black      = 900,
+    Light = 300,
+    Regular = 400,
+    Medium = 500,
+    SemiBold = 600,
+    Bold = 700,
+    ExtraBold = 800,
+    Black = 900,
 }
 
 impl Weight {
@@ -18,21 +18,20 @@ impl Weight {
 
     pub fn name(self) -> &'static str {
         match self {
-            Weight::Thin       => "Thin",
+            Weight::Thin => "Thin",
             Weight::ExtraLight => "ExtraLight",
-            Weight::Light      => "Light",
-            Weight::Regular    => "Regular",
-            Weight::Medium     => "Medium",
-            Weight::SemiBold   => "SemiBold",
-            Weight::Bold       => "Bold",
-            Weight::ExtraBold  => "ExtraBold",
-            Weight::Black      => "Black",
+            Weight::Light => "Light",
+            Weight::Regular => "Regular",
+            Weight::Medium => "Medium",
+            Weight::SemiBold => "SemiBold",
+            Weight::Bold => "Bold",
+            Weight::ExtraBold => "ExtraBold",
+            Weight::Black => "Black",
         }
     }
 
     pub fn all() -> [Weight; 9] {
-        [Weight::Thin, Weight::ExtraLight, Weight::Light, Weight::Regular, Weight::Medium,
-         Weight::SemiBold, Weight::Bold, Weight::ExtraBold, Weight::Black]
+        [Weight::Thin, Weight::ExtraLight, Weight::Light, Weight::Regular, Weight::Medium, Weight::SemiBold, Weight::Bold, Weight::ExtraBold, Weight::Black]
     }
 
     /// Accepts the name ("SemiBold", case and spaces ignored) or the value ("600").
@@ -54,7 +53,11 @@ impl Slope {
     }
 
     pub fn suffix(self) -> &'static str {
-        if self.italic() { "Italic" } else { "" }
+        if self.italic() {
+            "Italic"
+        } else {
+            ""
+        }
     }
 
     pub fn all() -> [Slope; 2] {
@@ -64,8 +67,8 @@ impl Slope {
     pub fn parse(text: &str) -> Option<Slope> {
         match text.to_lowercase().as_str() {
             "upright" => Some(Slope::Upright),
-            "italic"  => Some(Slope::Italic),
-            _         => None,
+            "italic" => Some(Slope::Italic),
+            _ => None,
         }
     }
 }

@@ -8,27 +8,22 @@ use write_fonts::tables::base::{Axis as BaseAxis, Base, BaseCoord, MinMax};
 use write_fonts::tables::gdef::{CaretValue, Gdef};
 use write_fonts::tables::glyf::{Anchor, Bbox, Glyph};
 use write_fonts::tables::gpos::{
-    AnchorTable, CursivePos, ExtensionSubtable, Gpos, MarkBasePos, MarkLigPos,
-    MarkMarkPos, PairPos, PositionLookup, SinglePos, ValueRecord,
+    AnchorTable, CursivePos, ExtensionSubtable, Gpos, MarkBasePos, MarkLigPos, MarkMarkPos, PairPos, PositionLookup, SinglePos, ValueRecord,
 };
 use write_fonts::tables::gsub::Gsub;
 use write_fonts::tables::gvar::iup::iup_delta_optimize;
 use write_fonts::tables::gvar::{GlyphDelta, GlyphDeltas, GlyphVariations, Gvar, Tent};
 use write_fonts::tables::hvar::Hvar;
 use write_fonts::tables::layout::{
-    Condition, ConditionFormat1, ConditionSet, DeviceOrVariationIndex, FeatureList,
-    FeatureTableSubstitution, FeatureVariationRecord, FeatureVariations,
+    Condition, ConditionFormat1, ConditionSet, DeviceOrVariationIndex, FeatureList, FeatureTableSubstitution, FeatureVariationRecord, FeatureVariations,
 };
 use write_fonts::tables::variations::ivs_builder::VariationStoreBuilder;
-use write_fonts::tables::variations::{
-    ItemVariationData, ItemVariationStore, RegionAxisCoordinates, VariationRegion,
-    VariationRegionList,
-};
+use write_fonts::tables::variations::{ItemVariationData, ItemVariationStore, RegionAxisCoordinates, VariationRegion, VariationRegionList};
 use write_fonts::types::{F2Dot14, GlyphId, Tag};
 
-use crate::variation::space::{iup_delta, support_scalar, tolerance, Axis, Mapping, Space, Span};
 use crate::sfnt::font::{tags, Font, Metric, Points};
 use crate::sfnt::layout::{Lists, WIDE};
+use crate::variation::space::{iup_delta, support_scalar, tolerance, Axis, Mapping, Space, Span};
 
 pub fn otround(value: f64) -> i32 {
     (value + 0.5).floor() as i32
@@ -221,10 +216,7 @@ impl Pin {
                         }
                     }
 
-                    let dense: Vec<Vec2> = iup_delta(&sparse, &points.coordinates, &points.ends)
-                        .into_iter()
-                        .map(|delta| delta * scalar)
-                        .collect();
+                    let dense: Vec<Vec2> = iup_delta(&sparse, &points.coordinates, &points.ends).into_iter().map(|delta| delta * scalar).collect();
 
                     match merged.iter_mut().find(|(found, _)| *found == region) {
                         Some((_, deltas)) => {
@@ -264,26 +256,15 @@ impl Pin {
             let (top, bottom) = (entry.coordinates[total - 2].y, entry.coordinates[total - 1].y);
             let (minimum_x, _, _, maximum_y) = boxes[index];
 
-            widths.push(Metric {
-                advance: otround(right - left).max(0) as u16,
-                bearing: otround(minimum_x as f64 - left) as i16,
-            });
-            heights.push(Metric {
-                advance: otround(top - bottom).max(0) as u16,
-                bearing: otround(top - maximum_y as f64) as i16,
-            });
+            widths.push(Metric { advance: otround(right - left).max(0) as u16, bearing: otround(minimum_x as f64 - left) as i16 });
+            heights.push(Metric { advance: otround(top - bottom).max(0) as u16, bearing: otround(top - maximum_y as f64) as i16 });
 
             let identifier = GlyphId::new(index as u32);
             let Some(parsed) = loca.get_glyf(identifier, &glyf).expect("failed to parse glyph") else {
                 glyphs.push(Vec::new());
                 continue;
             };
-            let bbox = Bbox {
-                x_min: boxes[index].0 as i16,
-                y_min: boxes[index].1 as i16,
-                x_max: boxes[index].2 as i16,
-                y_max: boxes[index].3 as i16,
-            };
+            let bbox = Bbox { x_min: boxes[index].0 as i16, y_min: boxes[index].1 as i16, x_max: boxes[index].2 as i16, y_max: boxes[index].3 as i16 };
             let mut glyph = Glyph::from_table_ref(&parsed);
             match &mut glyph {
                 Glyph::Simple(simple) => {
@@ -322,18 +303,12 @@ impl Pin {
         let mut rebuilt = Vec::with_capacity(count);
         for (index, entry) in instanced.iter().enumerate() {
             let identifier = GlyphId::new(index as u32);
-            let origins: Vec<kurbo::Point> = entry
-                .coordinates
-                .iter()
-                .map(|point| kurbo::Point::new(otround(point.x) as f64, otround(point.y) as f64))
-                .collect();
+            let origins: Vec<kurbo::Point> =
+                entry.coordinates.iter().map(|point| kurbo::Point::new(otround(point.x) as f64, otround(point.y) as f64)).collect();
 
             let mut tuples = Vec::new();
             for (region, deltas) in &entry.tuples {
-                let rounded: Vec<kurbo::Vec2> = deltas
-                    .iter()
-                    .map(|delta| kurbo::Vec2::new(otround(delta.x) as f64, otround(delta.y) as f64))
-                    .collect();
+                let rounded: Vec<kurbo::Vec2> = deltas.iter().map(|delta| kurbo::Vec2::new(otround(delta.x) as f64, otround(delta.y) as f64)).collect();
                 if rounded.iter().all(|delta| delta.x == 0.0 && delta.y == 0.0) {
                     continue;
                 }
@@ -345,10 +320,7 @@ impl Pin {
                             if *lower == peak.min(0.0) && *upper == peak.max(0.0) {
                                 Tent::new(F2Dot14::from_f32(*peak as f32), None)
                             } else {
-                                Tent::new(
-                                    F2Dot14::from_f32(*peak as f32),
-                                    Some((F2Dot14::from_f32(*lower as f32), F2Dot14::from_f32(*upper as f32))),
-                                )
+                                Tent::new(F2Dot14::from_f32(*peak as f32), Some((F2Dot14::from_f32(*lower as f32), F2Dot14::from_f32(*upper as f32))))
                             }
                         }
                         None => Tent::new(F2Dot14::from_f32(0.0), None),
@@ -372,13 +344,7 @@ impl Pin {
         let remaining: Vec<Tag> = axes.iter().copied().filter(|tag| *tag != Axis::tag()).collect();
         let supports: Vec<Region> = Mapping::regions(store.offset_data().as_bytes())
             .iter()
-            .map(|region| {
-                axes.iter()
-                    .copied()
-                    .zip(region.iter().copied())
-                    .filter(|(_, (_, peak, _))| *peak != 0.0)
-                    .collect()
-            })
+            .map(|region| axes.iter().copied().zip(region.iter().copied()).filter(|(_, (_, peak, _))| *peak != 0.0).collect())
             .collect();
 
         let mut deltas: HashMap<u32, f64> = HashMap::new();
@@ -391,9 +357,7 @@ impl Pin {
                 continue;
             };
             let items = data.item_count() as usize;
-            let rows: Vec<Vec<f64>> = (0..items)
-                .map(|inner| data.delta_set(inner as u16).map(|value| value as f64).collect())
-                .collect();
+            let rows: Vec<Vec<f64>> = (0..items).map(|inner| data.delta_set(inner as u16).map(|value| value as f64).collect()).collect();
 
             let mut columns: Vec<(Region, Vec<f64>)> = Vec::new();
             let mut folded = vec![0.0; items];
@@ -532,12 +496,8 @@ impl Pin {
         font.put(tags::FVAR, &owned);
 
         if font.contains(tags::AVAR) {
-            let remaining: Vec<Vec<(f64, f64)>> = axes
-                .iter()
-                .enumerate()
-                .filter(|(_, tag)| **tag != Axis::tag())
-                .map(|(index, _)| mappings.get(index).cloned().unwrap_or_default())
-                .collect();
+            let remaining: Vec<Vec<(f64, f64)>> =
+                axes.iter().enumerate().filter(|(_, tag)| **tag != Axis::tag()).map(|(index, _)| mappings.get(index).cloned().unwrap_or_default()).collect();
             if remaining.is_empty() {
                 font.remove(tags::AVAR);
             } else {
@@ -597,13 +557,7 @@ pub struct Limits {
 
 impl Limits {
     pub fn reversed(&self) -> Limits {
-        Limits {
-            minimum: -self.maximum,
-            default: -self.default,
-            maximum: -self.minimum,
-            negative: self.positive,
-            positive: self.negative,
-        }
+        Limits { minimum: -self.maximum, default: -self.default, maximum: -self.minimum, negative: self.positive, positive: self.negative }
     }
 
     pub fn renormalize(&self, value: f64) -> f64 {
@@ -620,11 +574,7 @@ impl Limits {
             return (value - self.default) / (self.default - self.minimum);
         }
         let total = self.negative * -self.minimum + self.positive * self.default;
-        let distance = if value >= 0.0 {
-            (self.default - value) * self.positive
-        } else {
-            -value * self.negative + self.positive * self.default
-        };
+        let distance = if value >= 0.0 { (self.default - value) * self.positive } else { -value * self.negative + self.positive * self.default };
         -distance / total
     }
 
@@ -646,11 +596,7 @@ impl Limits {
 
         if self.maximum < peak {
             let multiplier = scalar(self.maximum, tent);
-            return self
-                .solve((lower, self.maximum, self.maximum))
-                .into_iter()
-                .map(|(found, piece)| (found * multiplier, piece))
-                .collect();
+            return self.solve((lower, self.maximum, self.maximum)).into_iter().map(|(found, piece)| (found * multiplier, piece)).collect();
         }
 
         let gain = scalar(self.default, tent);
@@ -689,9 +635,7 @@ impl Limits {
         self.solve(tent)
             .into_iter()
             .filter(|(found, _)| *found != 0.0)
-            .map(|(found, piece)| {
-                (found, piece.map(|(low, middle, high)| (self.renormalize(low), self.renormalize(middle), self.renormalize(high))))
-            })
+            .map(|(found, piece)| (found, piece.map(|(low, middle, high)| (self.renormalize(low), self.renormalize(middle), self.renormalize(high)))))
             .collect()
     }
 
@@ -767,11 +711,7 @@ impl Rebase {
 
     pub fn apply(&self, font: &mut Font) {
         let axes = Pin::axes(font);
-        assert!(
-            axes.len() == 1 && axes[0] == Axis::tag(),
-            "Rebase requires a single-axis wght font; found {:?}",
-            axes
-        );
+        assert!(axes.len() == 1 && axes[0] == Axis::tag(), "Rebase requires a single-axis wght font; found {:?}", axes);
         let limits = self.limits(font, true);
 
         if font.contains(tags::GLYF) {
@@ -922,12 +862,7 @@ impl Rebase {
                 glyphs.push(Vec::new());
                 continue;
             };
-            let bbox = Bbox {
-                x_min: finals[index].0 as i16,
-                y_min: finals[index].1 as i16,
-                x_max: finals[index].2 as i16,
-                y_max: finals[index].3 as i16,
-            };
+            let bbox = Bbox { x_min: finals[index].0 as i16, y_min: finals[index].1 as i16, x_max: finals[index].2 as i16, y_max: finals[index].3 as i16 };
             let mut glyph = Glyph::from_table_ref(&parsed);
             match &mut glyph {
                 Glyph::Simple(simple) => {
@@ -970,21 +905,13 @@ impl Rebase {
             for (region, deltas) in &entry.tuples {
                 let finals: Vec<Vec2> = deltas
                     .iter()
-                    .map(|delta| {
-                        Vec2::new(
-                            otround(self.factor * otround(delta.x) as f64) as f64,
-                            otround(self.factor * otround(delta.y) as f64) as f64,
-                        )
-                    })
+                    .map(|delta| Vec2::new(otround(self.factor * otround(delta.x) as f64) as f64, otround(self.factor * otround(delta.y) as f64) as f64))
                     .collect();
                 if finals.iter().all(|delta| delta.x == 0.0 && delta.y == 0.0) {
                     continue;
                 }
 
-                let flattened: Vec<GlyphDelta> = finals
-                    .iter()
-                    .map(|value| GlyphDelta::required(value.x as i16, value.y as i16))
-                    .collect();
+                let flattened: Vec<GlyphDelta> = finals.iter().map(|value| GlyphDelta::required(value.x as i16, value.y as i16)).collect();
 
                 let (lower, peak, upper) = (quantize(region[0].1 .0), quantize(region[0].1 .1), quantize(region[0].1 .2));
                 let tent = if lower == peak.min(0.0) && upper == peak.max(0.0) {
@@ -1013,7 +940,11 @@ impl Rebase {
             .iter()
             .map(|region| {
                 let triple = region.first().copied().unwrap_or((0.0, 0.0, 0.0));
-                if triple.1 != 0.0 { Some(triple) } else { None }
+                if triple.1 != 0.0 {
+                    Some(triple)
+                } else {
+                    None
+                }
             })
             .collect();
 
@@ -1027,9 +958,7 @@ impl Rebase {
                 continue;
             };
             let items = data.item_count() as usize;
-            let rows: Vec<Vec<f64>> = (0..items)
-                .map(|inner| data.delta_set(inner as u16).map(|value| value as f64).collect())
-                .collect();
+            let rows: Vec<Vec<f64>> = (0..items).map(|inner| data.delta_set(inner as u16).map(|value| value as f64).collect()).collect();
 
             let mut columns: Vec<((f64, f64, f64), Vec<f64>)> = Vec::new();
             let mut folded = vec![0.0; items];
@@ -1177,11 +1106,8 @@ impl Rebase {
             let mut dropped = false;
             let mut conditions: Vec<Condition> = Vec::new();
 
-            let existing: Vec<Condition> = record
-                .condition_set
-                .as_ref()
-                .map(|set| set.conditions.iter().map(|condition| (**condition).clone()).collect())
-                .unwrap_or_default();
+            let existing: Vec<Condition> =
+                record.condition_set.as_ref().map(|set| set.conditions.iter().map(|condition| (**condition).clone()).collect()).unwrap_or_default();
             for condition in existing {
                 match condition {
                     Condition::Format1AxisRange(found) => {
@@ -1224,11 +1150,9 @@ impl Rebase {
                     let mut comparable = true;
                     for condition in &conditions {
                         match condition {
-                            Condition::Format1AxisRange(found) => key.push((
-                                found.axis_index,
-                                found.filter_range_min_value.to_bits() as i32,
-                                found.filter_range_max_value.to_bits() as i32,
-                            )),
+                            Condition::Format1AxisRange(found) => {
+                                key.push((found.axis_index, found.filter_range_min_value.to_bits() as i32, found.filter_range_max_value.to_bits() as i32))
+                            }
                             _ => {
                                 comparable = false;
                                 break;
@@ -1263,10 +1187,7 @@ impl Rebase {
         }
 
         if applied && !kept.is_empty() && !universal {
-            kept.push(FeatureVariationRecord {
-                condition_set: Some(ConditionSet::new(Vec::new())).into(),
-                feature_table_substitution: defaults.into(),
-            });
+            kept.push(FeatureVariationRecord { condition_set: Some(ConditionSet::new(Vec::new())).into(), feature_table_substitution: defaults.into() });
         }
 
         if kept.is_empty() {
@@ -1321,20 +1242,14 @@ impl Rebase {
                     segments.insert(otround(anchor * 16384.0), anchor);
                 }
                 let table = Avar::new(vec![SegmentMaps::new(
-                    segments
-                        .iter()
-                        .map(|(from, to)| AxisValueMap::new(F2Dot14::from_f32(*from as f32 / 16384.0), F2Dot14::from_f32(*to as f32)))
-                        .collect(),
+                    segments.iter().map(|(from, to)| AxisValueMap::new(F2Dot14::from_f32(*from as f32 / 16384.0), F2Dot14::from_f32(*to as f32))).collect(),
                 )]);
                 font.put(tags::AVAR, &table);
             }
         }
 
         if self.factor != 1.0 {
-            let mut head: write_fonts::tables::head::Head = font
-                .read::<read_fonts::tables::head::Head>()
-                .expect("missing head")
-                .to_owned_table();
+            let mut head: write_fonts::tables::head::Head = font.read::<read_fonts::tables::head::Head>().expect("missing head").to_owned_table();
             head.units_per_em = otround(head.units_per_em as f64 * self.factor) as u16;
             font.put(tags::HEAD, &head);
         }
@@ -1368,16 +1283,9 @@ impl Instanced {
         } else {
             for (position, (base, transform, offset)) in glyph.components.iter().enumerate() {
                 let points = Instanced::flatten(*base, glyphs, cache);
-                let (x, y) = if *offset {
-                    (glyph.coordinates[position].x, glyph.coordinates[position].y)
-                } else {
-                    (0.0, 0.0)
-                };
+                let (x, y) = if *offset { (glyph.coordinates[position].x, glyph.coordinates[position].y) } else { (0.0, 0.0) };
                 for point in points {
-                    flattened.push(Point::new(
-                        transform[0] * point.x + transform[2] * point.y + x,
-                        transform[1] * point.x + transform[3] * point.y + y,
-                    ));
+                    flattened.push(Point::new(transform[0] * point.x + transform[2] * point.y + x, transform[1] * point.x + transform[3] * point.y + y));
                 }
             }
         }
@@ -1700,19 +1608,16 @@ pub fn hvar(font: &mut Font) {
             for tuple in variations.tuples() {
                 let peaks: Vec<F2Dot14> = tuple.peak().values().iter().map(|value| value.get()).collect();
                 let (starts, ends): (Vec<F2Dot14>, Vec<F2Dot14>) = match (tuple.intermediate_start(), tuple.intermediate_end()) {
-                    (Some(start), Some(end)) => (
-                        start.values().iter().map(|value| value.get()).collect(),
-                        end.values().iter().map(|value| value.get()).collect(),
-                    ),
+                    (Some(start), Some(end)) => {
+                        (start.values().iter().map(|value| value.get()).collect(), end.values().iter().map(|value| value.get()).collect())
+                    }
                     _ => (
                         peaks.iter().map(|peak| if peak.to_f32() < 0.0 { *peak } else { F2Dot14::from_f32(0.0) }).collect(),
                         peaks.iter().map(|peak| if peak.to_f32() > 0.0 { *peak } else { F2Dot14::from_f32(0.0) }).collect(),
                     ),
                 };
                 let region = VariationRegion::new(
-                    (0..axis_count)
-                        .map(|position| RegionAxisCoordinates::new(starts[position], peaks[position], ends[position]))
-                        .collect(),
+                    (0..axis_count).map(|position| RegionAxisCoordinates::new(starts[position], peaks[position], ends[position])).collect(),
                 );
 
                 let (mut left, mut right) = (0i32, 0i32);
@@ -1745,12 +1650,7 @@ pub fn hvar(font: &mut Font) {
     let (store, remapping) = builder.build();
     let mapping: Vec<u32> = keys
         .iter()
-        .map(|key| {
-            remapping
-                .get(*key)
-                .map(|found| ((found.delta_set_outer_index as u32) << 16) | found.delta_set_inner_index as u32)
-                .unwrap_or(0xFFFFFFFF)
-        })
+        .map(|key| remapping.get(*key).map(|found| ((found.delta_set_outer_index as u32) << 16) | found.delta_set_inner_index as u32).unwrap_or(0xFFFFFFFF))
         .collect();
     let table = Hvar::new(store, Some(mapping.into_iter().collect()), None, None);
     font.put(tags::HVAR, &table);

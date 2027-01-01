@@ -16,12 +16,7 @@ pub const epsilon: f64 = 1e-6;
 pub const bounds_bleed: f64 = 1.0 / 32.0;
 
 pub fn advertised_bounds(drawn: [f64; 4], upem: f64, descender: f64, ascender: f64) -> [f64; 4] {
-    let limited = [
-        drawn[0].max(-upem * bounds_bleed),
-        drawn[1].max(descender),
-        drawn[2].min(upem),
-        drawn[3].min(ascender),
-    ];
+    let limited = [drawn[0].max(-upem * bounds_bleed), drawn[1].max(descender), drawn[2].min(upem), drawn[3].min(ascender)];
     if limited[0] > limited[2] || limited[1] > limited[3] {
         return drawn;
     }
@@ -101,9 +96,8 @@ impl Metrics {
     pub fn header(&self, font: &mut Font, style: &Style, revision: f64) {
         let mut head: write_fonts::tables::head::Head = font.read::<read_fonts::tables::head::Head>().expect("missing head").to_owned_table();
         head.font_revision = Fixed::from_f64(revision);
-        head.mac_style = write_fonts::tables::head::MacStyle::from_bits_truncate(
-            (if style.bold() { 0x01 } else { 0 }) | (if style.italic() { 0x02 } else { 0 }),
-        );
+        head.mac_style =
+            write_fonts::tables::head::MacStyle::from_bits_truncate((if style.bold() { 0x01 } else { 0 }) | (if style.italic() { 0x02 } else { 0 }));
         head.lowest_rec_ppem = 8;
         head.font_direction_hint = 2;
         font.put(tags::HEAD, &head);
